@@ -80,6 +80,12 @@ footer{text-align:center;color:#777;padding:25px;font-size:13px}
 <footer>AJAY AI STUDIO · Create Something Amazing</footer>
 
 <script>
+ const modeSelect = document.getElementById("mode");
+const imageUploadBox = document.getElementById("imageUploadBox");
+
+modeSelect.addEventListener("change", function(){
+  imageUploadBox.hidden = modeSelect.value !== "image";
+});
  async function recoverVideo(){
  const id=localStorage.getItem("ajayLastProjectId");
  const password=document.getElementById("password").value;
