@@ -79,12 +79,31 @@ footer{text-align:center;color:#777;padding:25px;font-size:13px}
 <footer>AJAY AI STUDIO · Create Something Amazing</footer>
 
 <script>
+
 async function generateVideo(){
  const prompt=document.getElementById("prompt").value.trim();
  const password=document.getElementById("password").value;
  const status=document.getElementById("status");
  const button=document.getElementById("generate");
  const preview=document.getElementById("preview");
+
+ let downloadLink=document.getElementById("downloadLink");
+
+ if(!downloadLink){
+  downloadLink=document.createElement("a");
+  downloadLink.id="downloadLink";
+  downloadLink.textContent="Download Video";
+  downloadLink.style.display="block";
+  downloadLink.style.background="#7865ee";
+  downloadLink.style.color="white";
+  downloadLink.style.padding="16px";
+  downloadLink.style.textAlign="center";
+  downloadLink.style.borderRadius="10px";
+  downloadLink.style.marginTop="15px";
+  downloadLink.style.fontWeight="bold";
+  downloadLink.style.textDecoration="none";
+  preview.insertAdjacentElement("afterend",downloadLink);
+ }
 
  if(!prompt){status.textContent="Please enter a video prompt.";return}
  if(!password){status.textContent="Please enter your app password.";return}
@@ -93,6 +112,7 @@ async function generateVideo(){
  button.textContent="Generating...";
  status.textContent="Sending your request...";
  preview.hidden=true;
+ downloadLink.hidden=true;
 
  try{
   const response=await fetch("/api/generate",{
@@ -114,15 +134,59 @@ async function generateVideo(){
    throw new Error(result.error||"Video request failed");
   }
 
-  status.textContent="Request submitted. Provider response:\n"+JSON.stringify(result,null,2);
-
-  const videoUrl=result.video_url||result.url||
-   (result.output&&result.output.url);
-
-  if(videoUrl){
-   preview.src=videoUrl;
-   preview.hidden=false;
+  if(!result.id){
+   throw new Error("Project ID was not received.");
   }
+
+  status.textContent="Request submitted. Video is being prepared...";
+
+  for(let i=0;i<60;i++){
+   await new Promise(resolve=>setTimeout(resolve,5000));
+
+   const check=await fetch(
+    "/api/status/"+encodeURIComponent(result.id),
+    {
+     headers:{"x-app-password":password}
+    }
+   );
+
+   const data=await check.json();
+
+   if(!check.ok){
+    throw new Error(data.error||"Status check failed");
+   }
+
+   status.textContent="Video status: "+data.status;
+
+   if(data.status==="complete"){
+    const videoUrl=(data.downloads&&data.downloads[0]&&data.downloads[0].url)
+     ||(data.download&&data.download.url);
+
+    if(!videoUrl){
+     throw new Error("Video is ready, but download link was not found.");
+    }
+
+    preview.src=videoUrl;
+    preview.hidden=false;
+    downloadLink.href=videoUrl;
+    downloadLink.target="_blank";
+    downloadLink.rel="noopener";
+    downloadLink.download="AJAY-AI-STUDIO-Video.mp4";
+    downloadLink.hidden=false;
+
+    status.textContent="Your video is ready!";
+    return;
+   }
+
+   if(data.status==="error"||data.status==="canceled"){
+    throw new Error(
+     (data.error&&data.error.message)||"Video generation failed."
+    );
+   }
+  }
+
+  status.textContent="Video is still processing. Please try again later.";
+
  }catch(error){
   status.textContent="Error: "+error.message;
  }finally{
@@ -130,6 +194,7 @@ async function generateVideo(){
   button.textContent="Generate Video";
  }
 }
+
 </script>
 </body>
 </html>
