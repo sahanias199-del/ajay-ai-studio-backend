@@ -1,0 +1,135 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJAY AI STUDIO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090b12;color:#f5f5f5;font-family:Arial,sans-serif}
+header{padding:20px;border-bottom:1px solid #252938;background:#10131d}
+.logo{font-size:23px;font-weight:bold;color:#9c8cff}
+.logo span{color:white}
+main{max-width:850px;margin:35px auto;padding:20px}
+h1{font-size:30px;margin-bottom:8px}
+.sub{color:#999eaf;margin-bottom:28px}
+.panel{background:#141824;border:1px solid #292e40;border-radius:16px;padding:22px;margin-bottom:18px}
+label{display:block;margin:15px 0 8px;color:#c9cce0}
+textarea,input,select{width:100%;padding:14px;background:#090d17;color:white;border:1px solid #343b50;border-radius:9px;font-size:15px}
+textarea{height:130px;resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+button{width:100%;padding:16px;border:0;border-radius:10px;background:#7865ee;color:white;font-size:17px;font-weight:bold;margin-top:20px}
+button:disabled{opacity:.5}
+.note{font-size:12px;color:#999;margin-top:12px}
+#status{margin-top:18px;color:#c5baff;white-space:pre-wrap;overflow-wrap:anywhere}
+video{width:100%;margin-top:15px;border-radius:12px;background:#000}
+footer{text-align:center;color:#777;padding:25px;font-size:13px}
+@media(max-width:550px){.grid{grid-template-columns:1fr}h1{font-size:25px}main{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">AJAY <span>AI STUDIO</span></div>
+</header>
+
+<main>
+<h1>Create Your AI Video</h1>
+<p class="sub">Turn your imagination into videos with AI.</p>
+
+<div class="panel">
+<label>Video Type</label>
+<select id="mode">
+<option value="text">Text to Video</option>
+<option value="image" disabled>Image to Video (Coming Soon)</option>
+</select>
+
+<label>Describe Your Video</label>
+<textarea id="prompt" maxlength="2000" placeholder="Describe the video you want to create..."></textarea>
+
+<div class="grid">
+<div>
+<label>Video Duration</label>
+<select id="duration">
+<option value="3">3 Seconds</option>
+<option value="5" selected>5 Seconds</option>
+<option value="10">10 Seconds</option>
+</select>
+</div>
+<div>
+<label>Aspect Ratio</label>
+<select id="ratio">
+<option value="9:16">9:16 Portrait</option>
+<option value="16:9">16:9 Landscape</option>
+<option value="1:1">1:1 Square</option>
+</select>
+</div>
+</div>
+
+<label>App Access Password</label>
+<input id="password" type="password" placeholder="Enter your app password">
+
+<button id="generate" onclick="generateVideo()">Generate Video</button>
+<p class="note">Video generation may use your connected AI provider credits.</p>
+<div id="status"></div>
+<video id="preview" controls hidden></video>
+</div>
+</main>
+
+<footer>AJAY AI STUDIO · Create Something Amazing</footer>
+
+<script>
+async function generateVideo(){
+ const prompt=document.getElementById("prompt").value.trim();
+ const password=document.getElementById("password").value;
+ const status=document.getElementById("status");
+ const button=document.getElementById("generate");
+ const preview=document.getElementById("preview");
+
+ if(!prompt){status.textContent="Please enter a video prompt.";return}
+ if(!password){status.textContent="Please enter your app password.";return}
+
+ button.disabled=true;
+ button.textContent="Generating...";
+ status.textContent="Sending your request...";
+ preview.hidden=true;
+
+ try{
+  const response=await fetch("/api/generate",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "x-app-password":password
+   },
+   body:JSON.stringify({
+    prompt:prompt,
+    duration:document.getElementById("duration").value,
+    ratio:document.getElementById("ratio").value
+   })
+  });
+
+  const result=await response.json();
+
+  if(!response.ok){
+   throw new Error(result.error||"Video request failed");
+  }
+
+  status.textContent="Request submitted. Provider response:\n"+JSON.stringify(result,null,2);
+
+  const videoUrl=result.video_url||result.url||
+   (result.output&&result.output.url);
+
+  if(videoUrl){
+   preview.src=videoUrl;
+   preview.hidden=false;
+  }
+ }catch(error){
+  status.textContent="Error: "+error.message;
+ }finally{
+  button.disabled=false;
+  button.textContent="Generate Video";
+ }
+}
+</script>
+</body>
+</html>
