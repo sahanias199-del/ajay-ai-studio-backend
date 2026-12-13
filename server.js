@@ -1,5 +1,7 @@
 
 const http = require("http");
+const fs = require("fs");
+const path = require("path");
 
 const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -12,8 +14,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.url === "/") {
-    res.writeHead(200, { "Content-Type": "text/plain" });
-    return res.end("AJAY AI STUDIO Backend is running!");
+    fs.readFile(path.join(__dirname, "public", "index.html"), (error, html) => {
+      if (error) {
+        res.writeHead(500, { "Content-Type": "text/plain" });
+        return res.end("AJAY AI STUDIO page could not be loaded.");
+      }
+
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(html);
+    });
+    return;
   }
 
   if (req.url === "/api/generate" && req.method === "POST") {
