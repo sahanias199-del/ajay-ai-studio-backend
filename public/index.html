@@ -73,12 +73,45 @@ footer{text-align:center;color:#777;padding:25px;font-size:13px}
 <p class="note">Video generation may use your connected AI provider credits.</p>
 <div id="status"></div>
 <video id="preview" controls hidden></video>
+ <button id="recover" onclick="recoverVideo()">Recover Previous Video</button>
 </div>
 </main>
 
 <footer>AJAY AI STUDIO · Create Something Amazing</footer>
 
 <script>
+ async function recoverVideo(){
+ const id=localStorage.getItem("ajayLastProjectId");
+ const password=document.getElementById("password").value;
+ const status=document.getElementById("status");
+ const preview=document.getElementById("preview");
+
+ if(!id){status.textContent="No previous video found.";return;}
+ if(!password){status.textContent="Please enter your app password.";return;}
+
+ status.textContent="Checking previous video...";
+
+ try{
+  const response=await fetch("/api/status/"+encodeURIComponent(id),{
+   headers:{"x-app-password":password}
+  });
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||"Status check failed");
+
+  const url=(data.downloads&&data.downloads[0]&&data.downloads[0].url)
+   ||(data.download&&data.download.url);
+
+  if(data.status==="complete"&&url){
+   preview.src=url;
+   preview.hidden=false;
+   status.textContent="Your previous video is ready!";
+  }else{
+   status.textContent="Video status: "+data.status;
+  }
+ }catch(error){
+  status.textContent="Error: "+error.message;
+ }
+}
 
 async function generateVideo(){
  const prompt=document.getElementById("prompt").value.trim();
@@ -137,6 +170,7 @@ async function generateVideo(){
   if(!result.id){
    throw new Error("Project ID was not received.");
   }
+  localStorage.setItem("ajayLastProjectId", result.id);
 
   status.textContent="Request submitted. Video is being prepared...";
 
