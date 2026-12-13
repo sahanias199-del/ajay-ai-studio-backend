@@ -13,7 +13,7 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  if (req.url === "/") {
+  if (req.url.split("?")[0] === "/") {
     fs.readFile(path.join(__dirname, "public", "index.html"), (error, html) => {
       if (error) {
         res.writeHead(500, { "Content-Type": "text/plain" });
