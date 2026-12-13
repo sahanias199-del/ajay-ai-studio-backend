@@ -81,7 +81,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   res.writeHead(404);
-  res.end("Not found");
+  res.end("Not found: " + req.url);
 });
 
 const PORT = process.env.PORT || 3000;
