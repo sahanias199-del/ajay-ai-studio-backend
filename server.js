@@ -81,6 +81,58 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (req.url.startsWith("/api/status/") && req.method === "GET") {
+    try {
+      if (!process.env.MAGIC_HOUR_API_KEY ||
+          !process.env.APP_ACCESS_PASSWORD) {
+        throw new Error("Server secrets are not configured");
+      }
+
+      if (req.headers["x-app-password"] !== process.env.APP_ACCESS_PASSWORD) {
+        res.writeHead(401, {
+          "Content-Type": "application/json"
+        });
+        return res.end(JSON.stringify({ error: "Wrong access password" }));
+      }
+
+      const projectId = decodeURIComponent(
+        req.url.split("?")[0].slice("/api/status/".length)
+      );
+
+      if (!projectId || projectId.includes("/")) {
+        res.writeHead(400, {
+          "Content-Type": "application/json"
+        });
+        return res.end(JSON.stringify({ error: "Invalid project ID" }));
+      }
+
+      const response = await fetch(
+        "https://api.magichour.ai/v1/video-projects/" +
+          encodeURIComponent(projectId),
+        {
+          method: "GET",
+          headers: {
+            "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
+            "Accept": "application/json"
+          }
+        }
+      );
+
+      const result = await response.json();
+
+      res.writeHead(response.status, {
+        "Content-Type": "application/json"
+      });
+      return res.end(JSON.stringify(result));
+
+    } catch (error) {
+      res.writeHead(500, {
+        "Content-Type": "application/json"
+      });
+      return res.end(JSON.stringify({ error: error.message }));
+    }
+  }
+
   res.writeHead(404);
   res.end("Not found: " + req.url);
 });
