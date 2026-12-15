@@ -95,13 +95,33 @@ modeSelect.addEventListener("change", function(){
  const password=document.getElementById("password").value;
  const status=document.getElementById("status");
  const preview=document.getElementById("preview");
+const mode=document.getElementById("mode").value;
+const imageFile=document.getElementById("imageFile").files[0];
 
+if(mode==="image" && !imageFile){
+  alert("Please upload an image first.");
+  return;
+}
+  if(mode==="image" && imageFile.size > 10*1024*1024){
+  alert("Image must be smaller than 10 MB.");
+  return;
+  }
  if(!id){status.textContent="No previous video found.";return;}
  if(!password){status.textContent="Please enter your app password.";return;}
 
  status.textContent="Checking previous video...";
 
  try{
+  let imageData = null;
+
+if(mode === "image"){
+  imageData = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read image"));
+    reader.readAsDataURL(imageFile);
+  });
+}
   const response=await fetch("/api/status/"+encodeURIComponent(id),{
    headers:{"x-app-password":password}
   });
@@ -165,10 +185,12 @@ async function generateVideo(){
     "x-app-password":password
    },
    body:JSON.stringify({
-    prompt:prompt,
-    duration:document.getElementById("duration").value,
-    ratio:document.getElementById("ratio").value
-   })
+  mode:mode,
+  imageData:imageData,
+  prompt:prompt,
+  duration:document.getElementById("duration").value,
+  ratio:document.getElementById("ratio").value
+})
   });
 
   const result=await response.json();
