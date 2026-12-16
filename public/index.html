@@ -212,8 +212,12 @@ if(mode === "image"){
   const result=await response.json();
 
   if(!response.ok){
-   throw new Error(result.error||"Video request failed");
-  }
+   const message = typeof result.error === "string"
+     ? result.error
+     : result.error?.message || result.message || JSON.stringify(result);
+
+   throw new Error("API Error: " + message);
+}
 
   if(!result.id){
    throw new Error("Project ID was not received.");
