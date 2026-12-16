@@ -149,7 +149,23 @@ async function generateVideo(){
  const status=document.getElementById("status");
  const button=document.getElementById("generate");
  const preview=document.getElementById("preview");
+const mode=document.getElementById("mode").value;
+const imageFile=document.getElementById("imageFile").files[0];
+ let imageData = null;
 
+if(mode === "image"){
+  if(!imageFile){
+    status.textContent="Please upload an image.";
+    return;
+  }
+
+  imageData = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read image"));
+    reader.readAsDataURL(imageFile);
+  });
+}
  let downloadLink=document.getElementById("downloadLink");
 
  if(!downloadLink){
