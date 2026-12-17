@@ -3,7 +3,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
-const MAX_BODY_SIZE = 15 * 1024 * 1024;
+const MAX_BODY_SIZE = 20 * 1024 * 1024;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
 function sendJson(res, status, data) {
