@@ -21,7 +21,7 @@ async function readBody(req) {
     size += chunk.length;
 
     if (size > MAX_BODY_SIZE) {
-      throw new Error("Request is too large. Please use a smaller image.");
+      throw new Error("Request is too large. Use a smaller image.");
     }
 
     body += chunk.toString("utf8");
@@ -55,10 +55,7 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  const pathname = new URL(
-    req.url,
-    "http://localhost"
-  ).pathname;
+  const pathname = new URL(req.url, "http://localhost").pathname;
 
   // HOME PAGE
   if (pathname === "/" && req.method === "GET") {
@@ -66,24 +63,20 @@ const server = http.createServer(async (req, res) => {
       path.join(__dirname, "public", "index.html"),
       (error, html) => {
         if (error) {
-          res.writeHead(500, {
-            "Content-Type": "text/plain"
-          });
-          return res.end("AJAY AI STUDIO page could not be loaded.");
+          res.writeHead(500);
+          return res.end("Page could not be loaded.");
         }
 
         res.writeHead(200, {
           "Content-Type": "text/html; charset=utf-8"
         });
-
         res.end(html);
       }
     );
-
     return;
   }
 
-  // TEXT TO VIDEO + IMAGE TO VIDEO
+  // GENERATE VIDEO
   if (pathname === "/api/generate" && req.method === "POST") {
     try {
       if (
@@ -105,10 +98,9 @@ const server = http.createServer(async (req, res) => {
       }
 
       const data = await readBody(req);
-
       const mode = data.mode || "text";
 
-      if (mode !== "text" && mode !== "image") {
+      if (!["text", "image"].includes(mode)) {
         return sendJson(res, 400, {
           error: "Invalid video mode"
         });
@@ -132,25 +124,24 @@ const server = http.createServer(async (req, res) => {
         duration > 10
       ) {
         return sendJson(res, 400, {
-          error: "Video duration must be between 1 and 10 seconds"
+          error: "Duration must be between 1 and 10 seconds"
         });
       }
+
+      const ratio = ["9:16", "16:9", "1:1"].includes(data.ratio)
+        ? data.ratio
+        : "9:16";
 
       let response;
 
       // TEXT TO VIDEO
       if (mode === "text") {
-        const ratio = ["9:16", "16:9", "1:1"].includes(data.ratio)
-          ? data.ratio
-          : "9:16";
-
         response = await fetch(
           "https://api.magichour.ai/v1/text-to-video",
           {
             method: "POST",
             headers: {
-              "Authorization":
-                `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
+              "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
               "Content-Type": "application/json"
             },
             body: JSON.stringify({
@@ -175,23 +166,22 @@ const server = http.createServer(async (req, res) => {
           data.imageData.length > 14 * 1024 * 1024
         ) {
           return sendJson(res, 400, {
-            error: "Please upload a valid image smaller than 10 MB"
+            error: "Please upload an image smaller than 10 MB"
           });
         }
 
         const match = data.imageData.match(
-          /^data:(image\/(png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/
+          /^data:(image\/(png|jpeg|jpg|webp));base64,([A-Za-z0-9+/]+={0,2})$/
         );
 
         if (!match) {
           return sendJson(res, 400, {
-            error: "Please upload a PNG, JPG or WEBP image"
+            error: "Only PNG, JPG, JPEG and WEBP images are supported"
           });
         }
 
         const mimeType = match[1];
-        const extension = match[2];
-
+        const extension = match[2] === "jpg" ? "jpeg" : match[2];
         const imageBuffer = Buffer.from(match[3], "base64");
 
         if (
@@ -203,23 +193,20 @@ const server = http.createServer(async (req, res) => {
           });
         }
 
-        // REQUEST UPLOAD URL
+        // GET UPLOAD URL
         const uploadResponse = await fetch(
           "https://api.magichour.ai/v1/files/upload-urls",
           {
             method: "POST",
             headers: {
-              "Authorization":
-                `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
+              "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
               "Content-Type": "application/json"
             },
             body: JSON.stringify({
-              items: [
-                {
-                  type: "image",
-                  extension: extension
-                }
-              ]
+              items: [{
+                type: "image",
+                extension: extension
+              }]
             })
           }
         );
@@ -231,10 +218,10 @@ const server = http.createServer(async (req, res) => {
           !Array.isArray(uploadResult.items) ||
           !uploadResult.items[0]
         ) {
-          return sendJson(res, uploadResponse.status || 502, {
-            error:
+          return sendJson(res, 502, {
+            error: uploadResult.error?.message ||
               uploadResult.error ||
-              "Image upload URL could not be created"
+              "Image upload URL failed"
           });
         }
 
@@ -242,7 +229,7 @@ const server = http.createServer(async (req, res) => {
 
         if (!fileInfo.upload_url || !fileInfo.file_path) {
           return sendJson(res, 502, {
-            error: "Invalid image upload information"
+            error: "Invalid upload information"
           });
         }
 
@@ -261,14 +248,13 @@ const server = http.createServer(async (req, res) => {
           });
         }
 
-        // GENERATE VIDEO
+        // CREATE IMAGE VIDEO
         response = await fetch(
           "https://api.magichour.ai/v1/image-to-video",
           {
             method: "POST",
             headers: {
-              "Authorization":
-                `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
+              "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
               "Content-Type": "application/json"
             },
             body: JSON.stringify({
@@ -338,21 +324,19 @@ const server = http.createServer(async (req, res) => {
         {
           method: "GET",
           headers: {
-            "Authorization":
-              `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
+            "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
           }
         }
       );
 
       const result = await readApiResponse(response);
-
       return sendJson(res, response.status, result);
 
     } catch (error) {
       console.error("STATUS ERROR:", error);
 
       return sendJson(res, 500, {
-        error: error.message || "Video status check failed"
+        error: error.message || "Status check failed"
       });
     }
   }
