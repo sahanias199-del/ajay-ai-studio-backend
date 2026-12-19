@@ -340,89 +340,10 @@ const server = http.createServer(async (req, res) => {
       });
     }
   }
+  
 
+  // NOT FOUND
   return sendJson(res, 404, {
-      // AI VOICE GENERATOR
-  if (pathname === "/api/voice-generate" && req.method === "POST") {
-    try {
-      if (
-        !process.env.MAGIC_HOUR_API_KEY ||
-        !process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 500, {
-          error: "Server secrets are not configured"
-        });
-      }
-
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 401, {
-          error: "Wrong access password"
-        });
-      }
-
-      const data = await readBody(req);
-
-      if (
-        typeof data.prompt !== "string" ||
-        !data.prompt.trim() ||
-        data.prompt.length > 5000
-      ) {
-        return sendJson(res, 400, {
-          error: "Please enter a script up to 5000 characters"
-        });
-      }
-
-      if (
-        typeof data.voiceName !== "string" ||
-        !data.voiceName.trim()
-      ) {
-        return sendJson(res, 400, {
-          error: "Please select a voice"
-        });
-      }
-
-      const speed = Number(data.speed ?? 1);
-
-      if (!Number.isFinite(speed) || speed < 0.75 || speed > 1.30) {
-        return sendJson(res, 400, {
-          error: "Speed must be between 0.75 and 1.30"
-        });
-      }
-
-      const response = await fetch(
-        "https://api.magichour.ai/v1/ai-voice-generator",
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            name: "AJAY AI STUDIO Voice",
-            style: {
-              prompt: data.prompt.trim(),
-              voice_name: data.voiceName.trim(),
-              language: data.language || "auto",
-              speed: speed
-            }
-          })
-        }
-      );
-
-      const result = await readApiResponse(response);
-      return sendJson(res, response.status, result);
-
-    } catch (error) {
-      console.error("VOICE ERROR:", error);
-
-      return sendJson(res, 500, {
-        error: error.message || "Voice generation failed"
-      });
-    }
-  }
     error: "Not found"
   });
 });
@@ -432,3 +353,5 @@ const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(`AJAY AI STUDIO running on port ${PORT}`);
 });
+
+      
