@@ -342,6 +342,42 @@ const server = http.createServer(async (req, res) => {
   }
   
 
+  // GET AVAILABLE VOICES
+  if (pathname === "/api/voices" && req.method === "GET") {
+    try {
+      if (!process.env.MAGIC_HOUR_API_KEY ||
+          !process.env.APP_ACCESS_PASSWORD) {
+        return sendJson(res, 500, {
+          error: "Server secrets are not configured"
+        });
+      }
+
+      if (req.headers["x-app-password"] !==
+          process.env.APP_ACCESS_PASSWORD) {
+        return sendJson(res, 401, {
+          error: "Wrong access password"
+        });
+      }
+
+      const response = await fetch(
+        "https://api.magichour.ai/v1/voices?limit=100",
+        {
+          headers: {
+            "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
+          }
+        }
+      );
+
+      const result = await readApiResponse(response);
+      return sendJson(res, response.status, result);
+
+    } catch (error) {
+      return sendJson(res, 500, {
+        error: error.message || "Could not load voices"
+      });
+    }
+  }
+  
   // AI VOICE GENERATOR
   if (pathname === "/api/voice-generate" && req.method === "POST") {
     try {
