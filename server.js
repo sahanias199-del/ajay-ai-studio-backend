@@ -342,6 +342,118 @@ const server = http.createServer(async (req, res) => {
   }
   
 
+  // AI VOICE GENERATOR
+  if (pathname === "/api/voice-generate" && req.method === "POST") {
+    try {
+      if (!process.env.MAGIC_HOUR_API_KEY ||
+          !process.env.APP_ACCESS_PASSWORD) {
+        return sendJson(res, 500, {
+          error: "Server secrets are not configured"
+        });
+      }
+
+      if (req.headers["x-app-password"] !==
+          process.env.APP_ACCESS_PASSWORD) {
+        return sendJson(res, 401, {
+          error: "Wrong access password"
+        });
+      }
+
+      const data = await readBody(req);
+
+      if (typeof data.text !== "string" ||
+          !data.text.trim() ||
+          data.text.length > 5000) {
+        return sendJson(res, 400, {
+          error: "Please enter a valid voice script"
+        });
+      }
+
+      if (typeof data.voiceName !== "string" ||
+          !data.voiceName.trim()) {
+        return sendJson(res, 400, {
+          error: "Please select a voice"
+        });
+      }
+
+      const response = await fetch(
+        "https://api.magichour.ai/v1/ai-voice-generator",
+        {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            style: {
+              prompt: data.text.trim(),
+              voice_name: data.voiceName.trim()
+            },
+            name: "AJAY AI STUDIO Voice"
+          })
+        }
+      );
+
+      const result = await readApiResponse(response);
+      return sendJson(res, response.status, result);
+
+    } catch (error) {
+      console.error("VOICE GENERATE ERROR:", error);
+      return sendJson(res, 500, {
+        error: error.message || "Voice generation failed"
+      });
+    }
+  }
+
+  // VOICE STATUS
+  if (
+    pathname.startsWith("/api/voice-status/") &&
+    req.method === "GET"
+  ) {
+    try {
+      if (!process.env.MAGIC_HOUR_API_KEY ||
+          !process.env.APP_ACCESS_PASSWORD) {
+        return sendJson(res, 500, {
+          error: "Server secrets are not configured"
+        });
+      }
+
+      if (req.headers["x-app-password"] !==
+          process.env.APP_ACCESS_PASSWORD) {
+        return sendJson(res, 401, {
+          error: "Wrong access password"
+        });
+      }
+
+      const id = pathname.split("/").pop();
+
+      if (!id) {
+        return sendJson(res, 400, {
+          error: "Missing audio ID"
+        });
+      }
+
+      const response = await fetch(
+        `https://api.magichour.ai/v1/audio-projects/${encodeURIComponent(id)}`,
+        {
+          method: "GET",
+          headers: {
+            "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
+          }
+        }
+      );
+
+      const result = await readApiResponse(response);
+      return sendJson(res, response.status, result);
+
+    } catch (error) {
+      console.error("VOICE STATUS ERROR:", error);
+      return sendJson(res, 500, {
+        error: error.message || "Voice status failed"
+      });
+    }
+  }
+
   // NOT FOUND
   return sendJson(res, 404, {
     error: "Not found"
