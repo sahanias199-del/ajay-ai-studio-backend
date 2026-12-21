@@ -2,6 +2,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const { createScenePlan } = require("./cinema");
 
 const MAX_BODY_SIZE = 20 * 1024 * 1024;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
@@ -57,6 +58,44 @@ const server = http.createServer(async (req, res) => {
 
   const pathname = new URL(req.url, "http://localhost").pathname;
 
+  // CINEMA AI - STORY SCENE PLANNER
+  if (pathname === "/api/cinema/plan" && req.method === "POST") {
+    try {
+      if (!process.env.APP_ACCESS_PASSWORD) {
+        return sendJson(res, 500, {
+          error: "App password is not configured"
+        });
+      }
+
+      if (
+        req.headers["x-app-password"] !==
+        process.env.APP_ACCESS_PASSWORD
+      ) {
+        return sendJson(res, 401, {
+          error: "Wrong access password"
+        });
+      }
+
+      const data = await readBody(req);
+
+      const plan = createScenePlan(
+        data.story,
+        Number(data.durationMinutes) || 1,
+        data.characters || []
+      );
+
+      return sendJson(res, 200, {
+        success: true,
+        plan
+      });
+
+    } catch (error) {
+      return sendJson(res, 400, {
+        error: error.message || "Cinema planning failed"
+      });
+    }
+  }
+
   // HOME PAGE
   if (pathname === "/" && req.method === "GET") {
     fs.readFile(
@@ -70,9 +109,11 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, {
           "Content-Type": "text/html; charset=utf-8"
         });
+
         res.end(html);
       }
     );
+
     return;
   }
 
@@ -340,20 +381,23 @@ const server = http.createServer(async (req, res) => {
       });
     }
   }
-  
 
   // GET AVAILABLE VOICES
   if (pathname === "/api/voices" && req.method === "GET") {
     try {
-      if (!process.env.MAGIC_HOUR_API_KEY ||
-          !process.env.APP_ACCESS_PASSWORD) {
+      if (
+        !process.env.MAGIC_HOUR_API_KEY ||
+        !process.env.APP_ACCESS_PASSWORD
+      ) {
         return sendJson(res, 500, {
           error: "Server secrets are not configured"
         });
       }
 
-      if (req.headers["x-app-password"] !==
-          process.env.APP_ACCESS_PASSWORD) {
+      if (
+        req.headers["x-app-password"] !==
+        process.env.APP_ACCESS_PASSWORD
+      ) {
         return sendJson(res, 401, {
           error: "Wrong access password"
         });
@@ -377,19 +421,23 @@ const server = http.createServer(async (req, res) => {
       });
     }
   }
-  
+
   // AI VOICE GENERATOR
   if (pathname === "/api/voice-generate" && req.method === "POST") {
     try {
-      if (!process.env.MAGIC_HOUR_API_KEY ||
-          !process.env.APP_ACCESS_PASSWORD) {
+      if (
+        !process.env.MAGIC_HOUR_API_KEY ||
+        !process.env.APP_ACCESS_PASSWORD
+      ) {
         return sendJson(res, 500, {
           error: "Server secrets are not configured"
         });
       }
 
-      if (req.headers["x-app-password"] !==
-          process.env.APP_ACCESS_PASSWORD) {
+      if (
+        req.headers["x-app-password"] !==
+        process.env.APP_ACCESS_PASSWORD
+      ) {
         return sendJson(res, 401, {
           error: "Wrong access password"
         });
@@ -397,16 +445,20 @@ const server = http.createServer(async (req, res) => {
 
       const data = await readBody(req);
 
-      if (typeof data.text !== "string" ||
-          !data.text.trim() ||
-          data.text.length > 5000) {
+      if (
+        typeof data.text !== "string" ||
+        !data.text.trim() ||
+        data.text.length > 5000
+      ) {
         return sendJson(res, 400, {
           error: "Please enter a valid voice script"
         });
       }
 
-      if (typeof data.voiceName !== "string" ||
-          !data.voiceName.trim()) {
+      if (
+        typeof data.voiceName !== "string" ||
+        !data.voiceName.trim()
+      ) {
         return sendJson(res, 400, {
           error: "Please select a voice"
         });
@@ -435,6 +487,7 @@ const server = http.createServer(async (req, res) => {
 
     } catch (error) {
       console.error("VOICE GENERATE ERROR:", error);
+
       return sendJson(res, 500, {
         error: error.message || "Voice generation failed"
       });
@@ -447,15 +500,19 @@ const server = http.createServer(async (req, res) => {
     req.method === "GET"
   ) {
     try {
-      if (!process.env.MAGIC_HOUR_API_KEY ||
-          !process.env.APP_ACCESS_PASSWORD) {
+      if (
+        !process.env.MAGIC_HOUR_API_KEY ||
+        !process.env.APP_ACCESS_PASSWORD
+      ) {
         return sendJson(res, 500, {
           error: "Server secrets are not configured"
         });
       }
 
-      if (req.headers["x-app-password"] !==
-          process.env.APP_ACCESS_PASSWORD) {
+      if (
+        req.headers["x-app-password"] !==
+        process.env.APP_ACCESS_PASSWORD
+      ) {
         return sendJson(res, 401, {
           error: "Wrong access password"
         });
@@ -484,6 +541,7 @@ const server = http.createServer(async (req, res) => {
 
     } catch (error) {
       console.error("VOICE STATUS ERROR:", error);
+
       return sendJson(res, 500, {
         error: error.message || "Voice status failed"
       });
@@ -501,5 +559,3 @@ const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(`AJAY AI STUDIO running on port ${PORT}`);
 });
-
-      
