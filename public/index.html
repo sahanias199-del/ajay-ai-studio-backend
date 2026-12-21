@@ -150,6 +150,30 @@ Download Audio
 </a>
 </div>
 
+<!-- CINEMA AI STORY MAKER -->
+<div class="panel">
+  <h2>🎬 Cinema AI Story Maker</h2>
+
+  <label>Write Your Story</label>
+  <textarea id="cinemaStory"
+    placeholder="यहाँ अपनी पूरी कहानी लिखें..."></textarea>
+
+  <label>Story Duration</label>
+  <select id="cinemaDuration">
+    <option value="1">1 Minute</option>
+    <option value="2">2 Minutes</option>
+    <option value="5">5 Minutes</option>
+  </select>
+
+  <button onclick="generateCinemaPlan()">
+    Create Story Scenes
+  </button>
+
+  <div id="cinemaStatus" class="status"></div>
+
+  <pre id="cinemaResult" style="white-space:pre-wrap;overflow-wrap:anywhere;color:#c5baff"></pre>
+</div>
+
 </main>
 
 <footer>AJAY AI STUDIO · Create Something Amazing</footer>
@@ -501,6 +525,55 @@ async function generateVideo(){
   }finally{
     button.disabled = false;
     button.textContent = "Generate Video";
+  }
+}
+
+// CINEMA AI STORY PLANNER
+async function generateCinemaPlan(){
+  const story = $("cinemaStory").value.trim();
+  const durationMinutes = $("cinemaDuration").value;
+  const password = $("password").value;
+  const status = $("cinemaStatus");
+  const resultBox = $("cinemaResult");
+
+  if(!story){
+    status.textContent = "Please write your story.";
+    return;
+  }
+
+  if(!password){
+    status.textContent = "Please enter your app password above.";
+    return;
+  }
+
+  status.textContent = "Creating your story scenes...";
+  resultBox.textContent = "";
+
+  try{
+    const response = await fetch("/api/cinema/plan",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "x-app-password":password
+      },
+      body:JSON.stringify({
+        story:story,
+        durationMinutes:Number(durationMinutes),
+        characters:[]
+      })
+    });
+
+    const data = await response.json();
+
+    if(!response.ok){
+      throw new Error(data.error || "Cinema AI request failed.");
+    }
+
+    resultBox.textContent = JSON.stringify(data.plan,null,2);
+    status.textContent = "Your Cinema AI story plan is ready!";
+
+  }catch(error){
+    status.textContent = "Error: " + error.message;
   }
 }
 
