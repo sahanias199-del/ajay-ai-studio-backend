@@ -121,10 +121,10 @@ const server = http.createServer(async (req, res) => {
       if (
         !Number.isInteger(duration) ||
         duration < 1 ||
-        duration > 10
+        duration > 300
       ) {
         return sendJson(res, 400, {
-          error: "Duration must be between 1 and 10 seconds"
+          error: "Duration must be between 1 and 300 seconds"
         });
       }
 
