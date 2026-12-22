@@ -1,7 +1,8 @@
 
 // AJAY AI STUDIO - CINEMA AI
-// Story Scene Planner + Character Consistency
-// Version 2.0 - Rule Based Scene Generator
+// Version 3.0 - 3D Cartoon Movie Scene Planner
+// English Visual Prompts + Hindi Dialogue
+// Character Consistency + Camera + Lighting
 
 function createScenePlan(story, durationMinutes = 1, characters = []) {
 
@@ -43,7 +44,7 @@ function createScenePlan(story, durationMinutes = 1, characters = []) {
       throw new Error("Every character must have a valid name.");
     }
 
-    return {
+    const profile = {
       characterId: index + 1,
       name: character.name.trim(),
       age: character.age || "",
@@ -54,79 +55,152 @@ function createScenePlan(story, durationMinutes = 1, characters = []) {
       personality: character.personality || "",
       appearanceLock: true
     };
+
+    profile.visualIdentityPrompt = [
+      `Character name: ${profile.name}`,
+      `Age: ${profile.age}`,
+      `Gender: ${profile.gender}`,
+      `Face: ${profile.face}`,
+      `Hair: ${profile.hair}`,
+      `Clothing: ${profile.clothes}`,
+      `Personality: ${profile.personality}`,
+      "Keep exactly the same face, hairstyle, clothing, body proportions and identity in every scene."
+    ].join(". ");
+
+    return profile;
   });
 
-  // 4. CHARACTER CONSISTENCY PROMPT
+  // 4. CHARACTER CONSISTENCY
 
-  const characterDescription = characterList.map(character => {
+  const characterDescription = characterList.length
+    ? characterList.map(character =>
+        character.visualIdentityPrompt
+      ).join(" | ")
+    : "Create clearly recognizable characters and maintain the same appearance throughout the entire movie.";
 
-    return [
-      `Name: ${character.name}`,
-      `Age: ${character.age}`,
-      `Gender: ${character.gender}`,
-      `Face: ${character.face}`,
-      `Hair: ${character.hair}`,
-      `Clothes: ${character.clothes}`,
-      `Personality: ${character.personality}`
-    ].join(", ");
-
-  }).join(" | ");
-
-  // 5. SCENE SETTINGS
+  // 5. MOVIE SETTINGS
 
   const sceneCount = durationMinutes * 10;
   const totalDurationSeconds = durationMinutes * 60;
-
   const sceneDuration = totalDurationSeconds / sceneCount;
 
-  // 6. GENERATE STORY SCENES
+  const cameraAngles = [
+    "Wide establishing shot",
+    "Medium cinematic shot",
+    "Close-up facial shot",
+    "Over-the-shoulder shot",
+    "Low-angle cinematic shot",
+    "High-angle cinematic shot",
+    "Tracking shot",
+    "Side profile shot",
+    "Emotional close-up",
+    "Wide dramatic shot"
+  ];
+
+  const cameraMovements = [
+    "Slow cinematic push-in",
+    "Smooth camera tracking",
+    "Slow panoramic movement",
+    "Gentle camera dolly",
+    "Smooth character follow shot",
+    "Slow cinematic zoom",
+    "Steady dramatic camera movement",
+    "Smooth side tracking movement",
+    "Gentle camera orbit",
+    "Slow cinematic pull-back"
+  ];
+
+  const lightingStyles = [
+    "Soft natural daylight with warm highlights",
+    "Golden hour cinematic lighting",
+    "Soft indoor window lighting",
+    "Moody dramatic lighting",
+    "Warm sunset lighting",
+    "Cool atmospheric lighting",
+    "Soft emotional lighting",
+    "Cinematic night lighting",
+    "Balanced natural lighting",
+    "Dramatic cinematic backlighting"
+  ];
+
+  const shotTypes = [
+    "Establishing shot",
+    "Storytelling shot",
+    "Character interaction shot",
+    "Emotional reaction shot",
+    "Dramatic shot",
+    "Environment shot",
+    "Action shot",
+    "Character close-up",
+    "Transition shot",
+    "Final cinematic shot"
+  ];
+
+  // 6. GENERATE SCENES
 
   const scenes = Array.from(
     { length: sceneCount },
     (_, index) => {
 
-      const start = Math.floor(
-        index * sentences.length / sceneCount
+      const storyIndex = Math.min(
+        sentences.length - 1,
+        Math.floor(index * sentences.length / sceneCount)
       );
 
-      const end = Math.floor(
-        (index + 1) * sentences.length / sceneCount
-      );
+      const sceneStory = sentences[storyIndex];
 
-      const sceneSentences = sentences.slice(start, end);
+      const cameraAngle = cameraAngles[index % cameraAngles.length];
+      const cameraMovement = cameraMovements[index % cameraMovements.length];
+      const lighting = lightingStyles[index % lightingStyles.length];
+      const shotType = shotTypes[index % shotTypes.length];
 
-      const sceneStory = sceneSentences.length
-        ? sceneSentences.join(" ")
-        : "A cinematic transition connecting the previous scene to the next scene.";
+      // Extract dialogue written inside quotation marks.
 
-      // Extract existing dialogue from quotation marks.
       const dialogueMatches = sceneStory.match(
         /["“](.+?)["”]/g
       ) || [];
 
       const dialogue = dialogueMatches.length
         ? dialogueMatches.join(" ")
-        : sceneStory;
+        : "";
 
-      // 7. VISUAL DESCRIPTION
+      // 7. SCENE ACTION AND EMOTION
 
-      const description =
-        `Scene ${index + 1}: ${sceneStory}`;
+      const sceneAction =
+        `Show the characters naturally acting out this story moment: ${sceneStory}`;
 
-      // 8. VIDEO GENERATION PROMPT
+      const facialExpression =
+        "Use expressive facial animation appropriate to the story moment, with natural eye movement and realistic emotional reactions.";
+
+      const environment =
+        "Create a detailed cinematic environment that visually supports the story moment and remains consistent with surrounding scenes.";
+
+      const visualStyle =
+        "High-quality 3D animated family film style, detailed characters, expressive faces, realistic fabric textures, cinematic composition and smooth animation.";
+
+      // 8. ENGLISH VIDEO GENERATION PROMPT
 
       const visualPrompt = [
-        "Create a cinematic 3D animated movie scene.",
-        `Scene description: ${sceneStory}`,
-        characterDescription
-          ? `Character appearance: ${characterDescription}`
-          : "Use consistent character appearances throughout the movie.",
-        "Maintain consistent faces, hairstyles, clothing and body proportions.",
-        "Use expressive facial emotions and natural body movements.",
-        "Use cinematic lighting, detailed backgrounds and smooth camera movement.",
-        "Maintain visual continuity with previous and next scenes.",
-        "High quality 3D animation, cinematic composition."
+        "Create a high-quality cinematic 3D animated movie scene.",
+        `Scene number: ${index + 1}.`,
+        `Shot type: ${shotType}.`,
+        `Story moment (original text): ${sceneStory}.`,
+        `Character appearance: ${characterDescription}.`,
+        `Character action: ${sceneAction}.`,
+        `Facial expressions: ${facialExpression}.`,
+        `Environment and background: ${environment}.`,
+        `Camera angle: ${cameraAngle}.`,
+        `Camera movement: ${cameraMovement}.`,
+        `Lighting: ${lighting}.`,
+        `Visual style: ${visualStyle}.`,
+        "Maintain exact character identity, face, hairstyle, clothes and body proportions across all scenes.",
+        "Use natural body movement, believable gestures and smooth animation.",
+        "Maintain visual continuity with the previous and next scenes.",
+        "Do not randomly change character designs or clothing.",
+        "No unwanted text, logos or watermarks."
       ].join(" ");
+
+      // 9. SCENE OUTPUT
 
       return {
 
@@ -138,43 +212,65 @@ function createScenePlan(story, durationMinutes = 1, characters = []) {
 
         endTimeSeconds: (index + 1) * sceneDuration,
 
+        shotType: shotType,
+
         storySegment: sceneStory,
 
-        description: description,
+        description: `Scene ${index + 1}: ${sceneStory}`,
+
+        dialogueLanguage: "Hindi",
 
         dialogue: dialogue,
+
+        narrationText: sceneStory,
 
         charactersInScene: characterList.map(
           character => character.name
         ),
 
-        visualStyle: "cinematic 3D animation",
+        characterAppearance: characterDescription,
 
-        cameraDirection:
-          "Use smooth cinematic camera movement.",
+        cameraAngle: cameraAngle,
 
-        emotions:
-          "Express emotions according to the story.",
+        cameraDirection: cameraMovement,
+
+        lighting: lighting,
+
+        environment: environment,
+
+        facialExpression: facialExpression,
+
+        sceneAction: sceneAction,
+
+        visualStyle: visualStyle,
 
         visualPrompt: visualPrompt,
 
-        maintainCharacterConsistency: true
+        maintainCharacterConsistency: true,
+
+        maintainVisualContinuity: true
 
       };
     }
   );
 
-  // 9. FINAL CINEMA PLAN
+  // 10. FINAL CINEMA PLAN
 
   return {
 
     project: "AJAY AI STUDIO CINEMA AI",
 
-    version: "2.0",
+    version: "3.0",
 
     generationMode: "rule-based",
 
     aiProviderConnected: false,
+
+    promptLanguage: "English",
+
+    dialogueLanguage: "Hindi",
+
+    movieStyle: "Cinematic 3D Cartoon Animation",
 
     durationMinutes: durationMinutes,
 
@@ -196,7 +292,9 @@ function createScenePlan(story, durationMinutes = 1, characters = []) {
 
       keepSameAppearance: true,
 
-      keepSameCharacterIdentity: true
+      keepSameCharacterIdentity: true,
+
+      keepSameBodyProportions: true
 
     },
 
