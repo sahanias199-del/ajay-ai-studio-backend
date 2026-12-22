@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AJAY AI STUDIO</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#090b12;color:#f5f5f5;font-family:Arial,sans-serif}
@@ -26,7 +27,7 @@ textarea{height:130px;resize:vertical}
 button{
 width:100%;padding:15px;border:0;border-radius:10px;
 background:#7865ee;color:white;font-size:16px;
-font-weight:bold;margin-top:18px
+font-weight:bold;margin-top:18px;cursor:pointer
 }
 button:disabled{opacity:.5}
 .secondary{background:#30374d}
@@ -39,6 +40,12 @@ text-align:center;border-radius:9px;margin-top:12px;
 text-decoration:none;font-weight:bold
 }
 hr{border:0;border-top:1px solid #292e40;margin:25px 0}
+pre{
+background:#090d17;border:1px solid #343b50;
+border-radius:9px;padding:15px;white-space:pre-wrap;
+overflow-wrap:anywhere;color:#d9d5ff;font-size:13px;
+max-height:650px;overflow:auto
+}
 footer{text-align:center;color:#777;padding:25px;font-size:13px}
 @media(max-width:550px){
 .grid{grid-template-columns:1fr}
@@ -47,6 +54,7 @@ main{padding:12px}
 }
 </style>
 </head>
+
 <body>
 
 <header>
@@ -54,10 +62,12 @@ main{padding:12px}
 </header>
 
 <main>
+
 <h1>Create Your AI Video</h1>
 <p class="sub">Turn your imagination into videos with AI.</p>
 
 <!-- VIDEO GENERATOR -->
+
 <div class="panel">
 <h2>🎬 Video Generator</h2>
 
@@ -73,7 +83,8 @@ placeholder="Describe the video you want to create..."></textarea>
 
 <div id="imageUploadBox" hidden>
 <label>Upload Your Image</label>
-<input type="file" id="imageFile" accept="image/png,image/jpeg,image/webp">
+<input type="file" id="imageFile"
+accept="image/png,image/jpeg,image/webp">
 </div>
 
 <div class="grid">
@@ -85,6 +96,7 @@ placeholder="Describe the video you want to create..."></textarea>
 <option value="10">10 Seconds</option>
 </select>
 </div>
+
 <div>
 <label>Aspect Ratio</label>
 <select id="ratio">
@@ -96,21 +108,31 @@ placeholder="Describe the video you want to create..."></textarea>
 </div>
 
 <label>App Access Password</label>
-<input id="password" type="password" placeholder="Enter your app password">
+<input id="password" type="password"
+placeholder="Enter your app password">
 
-<button id="generate" onclick="generateVideo()">Generate Video</button>
+<button id="generate" onclick="generateVideo()">
+Generate Video
+</button>
 
 <p class="note">Video generation may use AI provider credits.</p>
+
 <div id="videoStatus" class="status"></div>
 
 <video id="preview" controls hidden></video>
-<a id="videoDownload" class="download" hidden>Download Video</a>
+<a id="videoDownload" class="download" hidden>
+Download Video
+</a>
 
 <hr>
-<button class="secondary" onclick="recoverVideo()">Recover Previous Video</button>
+
+<button class="secondary" onclick="recoverVideo()">
+Recover Previous Video
+</button>
 </div>
 
 <!-- AI VOICE GENERATOR -->
+
 <div class="panel">
 <h2>🎙️ AI Voice Generator</h2>
 
@@ -129,9 +151,8 @@ placeholder="Write your Hindi, English or Bhojpuri script here..."></textarea>
 <input id="voicePassword" type="password"
 placeholder="Enter your app password">
 
-<button class="secondary" id="loadVoices" onclick="loadVoices()">
-Load Voice List
-</button>
+<button class="secondary" id="loadVoices"
+onclick="loadVoices()">Load Voice List</button>
 
 <button id="generateVoice" onclick="generateVoice()">
 Generate Voice
@@ -139,7 +160,6 @@ Generate Voice
 
 <p class="note">
 Voice generation uses connected Magic Hour credits.
-Listen to a short sample before generating a long script.
 </p>
 
 <div id="voiceStatus" class="status"></div>
@@ -151,26 +171,37 @@ Download Audio
 </div>
 
 <!-- CINEMA AI STORY MAKER -->
+
 <div class="panel">
-  <h2>🎬 Cinema AI Story Maker</h2>
+<h2>🎬 Cinema AI Story Maker</h2>
 
-  <label>Write Your Story</label>
-  <textarea id="cinemaStory"
-    placeholder="Write your complete story here..."></textarea>
+<label>Write Your Story</label>
+<textarea id="cinemaStory"
+placeholder="Write your complete story here..."></textarea>
 
-  <label>Movie Duration</label>
-  <select id="cinemaDuration">
-    <option value="1">1 Minute</option>
-    <option value="2">2 Minutes</option>
-    <option value="5">5 Minutes</option>
-  </select>
+<label>Movie Duration</label>
+<select id="cinemaDuration">
+<option value="1">1 Minute</option>
+<option value="2">2 Minutes</option>
+<option value="5">5 Minutes</option>
+</select>
 
-  <button onclick="generateCinemaPlan()">
-    Create Cinema Scene Plan
-  </button>
+<label>Character Details (JSON)</label>
+<textarea id="cinemaCharacters"
+placeholder='[{"name":"Raju","age":"25","gender":"Male","face":"Oval face","hair":"Black hair","clothes":"Blue shirt","personality":"Kind"}]'></textarea>
 
-  <div id="cinemaStatus" class="status"></div>
-  <div id="cinemaResult" class="status"></div>
+<p class="note">
+Optional. Enter character information in JSON format.
+Leave empty if you do not want to add characters.
+</p>
+
+<button id="cinemaGenerate" onclick="generateCinemaPlan()">
+Create Cinema Scene Plan
+</button>
+
+<div id="cinemaStatus" class="status"></div>
+<div id="cinemaResult"></div>
+
 </div>
 
 </main>
@@ -178,434 +209,607 @@ Download Audio
 <footer>AJAY AI STUDIO · Create Something Amazing</footer>
 
 <script>
+
 const $ = id => document.getElementById(id);
 
-const modeSelect = $("mode");
+// VIDEO MODE
 
-modeSelect.addEventListener("change",()=>{
-  $("imageUploadBox").hidden = modeSelect.value !== "image";
+$("mode").addEventListener("change",()=>{
+$("imageUploadBox").hidden =
+$("mode").value !== "image";
 });
 
 // VOICE LIBRARY
+
 async function loadVoices(){
-  const password = $("voicePassword").value ||
-                   $("password").value;
 
-  const select = $("voiceSelect");
+const password = $("voicePassword").value ||
+$("password").value;
 
-  if(!password){
-    $("voiceStatus").textContent =
-      "Please enter your app access password.";
-    return;
-  }
+const select = $("voiceSelect");
 
-  $("voiceStatus").textContent = "Loading available voices...";
-  select.innerHTML = '<option value="">Loading...</option>';
-
-  try{
-    const response = await fetch("/api/voices",{
-      headers:{"x-app-password":password}
-    });
-
-    const data = await response.json();
-
-    if(!response.ok){
-      throw new Error(data.error || "Voice list failed");
-    }
-
-    const voices = data.voices || data.items || [];
-
-    if(!voices.length){
-      throw new Error("No voices found in the API response.");
-    }
-
-    select.innerHTML = '<option value="">Choose a voice</option>';
-
-    voices.forEach(voice=>{
-      if(!voice.id || !voice.name) return;
-
-      const option = document.createElement("option");
-      option.value = voice.id;
-      option.textContent = voice.name;
-      option.dataset.preview = voice.preview_url || "";
-      select.appendChild(option);
-    });
-
-    if(select.options.length <= 1){
-      throw new Error("No usable voices were returned.");
-    }
-
-    $("voiceStatus").textContent =
-      "Voice library loaded successfully!";
-
-  }catch(error){
-    select.innerHTML = '<option value="">Could not load voices</option>';
-    $("voiceStatus").textContent = "Error: " + error.message;
-  }
+if(!password){
+$("voiceStatus").textContent =
+"Please enter your app access password.";
+return;
 }
 
+$("voiceStatus").textContent = "Loading available voices...";
+
+try{
+
+const response = await fetch("/api/voices",{
+headers:{"x-app-password":password}
+});
+
+const data = await response.json();
+
+if(!response.ok){
+throw new Error(data.error || "Voice list failed");
+}
+
+const voices = data.voices || data.items || [];
+
+if(!voices.length){
+throw new Error("No voices found.");
+}
+
+select.innerHTML =
+'<option value="">Choose a voice</option>';
+
+voices.forEach(voice=>{
+
+if(!voice.id || !voice.name) return;
+
+const option = document.createElement("option");
+option.value = voice.id;
+option.textContent = voice.name;
+option.dataset.preview = voice.preview_url || "";
+
+select.appendChild(option);
+
+});
+
+if(select.options.length <= 1){
+throw new Error("No usable voices returned.");
+}
+
+$("voiceStatus").textContent =
+"Voice library loaded successfully!";
+
+}catch(error){
+
+select.innerHTML =
+'<option value="">Could not load voices</option>';
+
+$("voiceStatus").textContent =
+"Error: " + error.message;
+
+}
+
+}
+
+// VOICE PREVIEW
+
 $("voiceSelect").addEventListener("change",()=>{
-  const option = $("voiceSelect").selectedOptions[0];
-  const url = option?.dataset.preview || "";
 
-  $("voicePreviewBox").innerHTML = "";
+const option = $("voiceSelect").selectedOptions[0];
+const url = option?.dataset.preview || "";
 
-  if(url){
-    const audio = document.createElement("audio");
-    audio.controls = true;
-    audio.src = url;
-    audio.style.width = "100%";
-    audio.style.marginTop = "12px";
-    $("voicePreviewBox").appendChild(audio);
-  }
+$("voicePreviewBox").innerHTML = "";
+
+if(url){
+
+const audio = document.createElement("audio");
+audio.controls = true;
+audio.src = url;
+audio.style.width = "100%";
+audio.style.marginTop = "12px";
+
+$("voicePreviewBox").appendChild(audio);
+
+}
+
 });
 
 // GENERATE VOICE
+
 async function generateVoice(){
-  const text = $("voiceText").value.trim();
-  const voiceName = $("voiceSelect").value;
-  const password = $("voicePassword").value ||
-                   $("password").value;
-  const button = $("generateVoice");
 
-  const status = $("voiceStatus");
-  const audio = $("audioPreview");
-  const download = $("audioDownload");
+const text = $("voiceText").value.trim();
+const voiceName = $("voiceSelect").value;
+const password = $("voicePassword").value ||
+$("password").value;
 
-  if(!text){
-    status.textContent = "Please write your script.";
-    return;
-  }
+const button = $("generateVoice");
+const status = $("voiceStatus");
+const audio = $("audioPreview");
+const download = $("audioDownload");
 
-  if(!voiceName){
-    status.textContent = "Please select an AI voice.";
-    return;
-  }
+if(!text){
+status.textContent = "Please write your script.";
+return;
+}
 
-  if(!password){
-    status.textContent = "Please enter your app password.";
-    return;
-  }
+if(!voiceName){
+status.textContent = "Please select an AI voice.";
+return;
+}
 
-  button.disabled = true;
-  button.textContent = "Generating Voice...";
-  audio.hidden = true;
-  download.hidden = true;
-  status.textContent = "Sending voice generation request...";
+if(!password){
+status.textContent = "Please enter your app password.";
+return;
+}
 
-  try{
-    const response = await fetch("/api/voice-generate",{
-      method:"POST",
-      headers:{
-        "Content-Type":"application/json",
-        "x-app-password":password
-      },
-      body:JSON.stringify({
-        text:text,
-        voiceName:voiceName
-      })
-    });
+button.disabled = true;
+button.textContent = "Generating Voice...";
+audio.hidden = true;
+download.hidden = true;
 
-    const result = await response.json();
+try{
 
-    if(!response.ok){
-      throw new Error(
-        typeof result.error === "string"
-        ? result.error
-        : JSON.stringify(result.error || result)
-      );
-    }
+const response = await fetch("/api/voice-generate",{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"x-app-password":password
+},
+body:JSON.stringify({
+text:text,
+voiceName:voiceName
+})
+});
 
-    if(!result.id){
-      throw new Error("Audio project ID was not received.");
-    }
+const result = await response.json();
 
-    localStorage.setItem("ajayLastAudioId",result.id);
+if(!response.ok){
+throw new Error(
+typeof result.error === "string"
+? result.error
+: JSON.stringify(result.error || result)
+);
+}
 
-    status.textContent =
-      "Voice request submitted. Preparing audio...";
+if(!result.id){
+throw new Error("Audio project ID was not received.");
+}
 
-    for(let i=0;i<60;i++){
-      await new Promise(resolve=>setTimeout(resolve,5000));
+localStorage.setItem("ajayLastAudioId",result.id);
 
-      const check = await fetch(
-        "/api/voice-status/"+encodeURIComponent(result.id),
-        {headers:{"x-app-password":password}}
-      );
+status.textContent = "Preparing audio...";
 
-      const data = await check.json();
+for(let i=0;i<60;i++){
 
-      if(!check.ok){
-        throw new Error(data.error || "Audio status failed");
-      }
+await new Promise(resolve=>setTimeout(resolve,5000));
 
-      status.textContent =
-        "Audio status: " + (data.status || "processing");
+const check = await fetch(
+"/api/voice-status/"+encodeURIComponent(result.id),
+{headers:{"x-app-password":password}}
+);
 
-      const audioUrl =
-        data.audio_url ||
-        data.audio_file_url ||
-        data.download_url ||
-        data.download?.url ||
-        data.downloads?.[0]?.url ||
-        data.audio?.url ||
-        data.output_url;
+const data = await check.json();
 
-      if(data.status === "complete"){
-        if(!audioUrl){
-          throw new Error(
-            "Audio is ready, but download URL was not found. Please share the status response."
-          );
-        }
+if(!check.ok){
+throw new Error(data.error || "Audio status failed");
+}
 
-        audio.src = audioUrl;
-        audio.hidden = false;
+status.textContent =
+"Audio status: " + (data.status || "processing");
 
-        download.href = audioUrl;
-        download.target = "_blank";
-        download.rel = "noopener";
-        download.download = "AJAY-AI-STUDIO-Voice.mp3";
-        download.hidden = false;
+const audioUrl =
+data.audio_url ||
+data.audio_file_url ||
+data.download_url ||
+data.download?.url ||
+data.downloads?.[0]?.url ||
+data.audio?.url ||
+data.output_url;
 
-        status.textContent = "Your voice is ready!";
-        return;
-      }
+if(data.status === "complete"){
 
-      if(data.status === "error" || data.status === "canceled"){
-        throw new Error("Voice generation failed.");
-      }
-    }
+if(!audioUrl){
+throw new Error("Audio download URL not found.");
+}
 
-    status.textContent =
-      "Audio is still processing. Please check again later.";
+audio.src = audioUrl;
+audio.hidden = false;
 
-  }catch(error){
-    status.textContent = "Error: " + error.message;
-  }finally{
-    button.disabled = false;
-    button.textContent = "Generate Voice";
-  }
+download.href = audioUrl;
+download.target = "_blank";
+download.rel = "noopener";
+download.hidden = false;
+
+status.textContent = "Your voice is ready!";
+return;
+
+}
+
+if(data.status === "error" ||
+data.status === "canceled"){
+throw new Error("Voice generation failed.");
+}
+
+}
+
+status.textContent =
+"Audio is still processing. Please check later.";
+
+}catch(error){
+
+status.textContent = "Error: " + error.message;
+
+}finally{
+
+button.disabled = false;
+button.textContent = "Generate Voice";
+
+}
+
 }
 
 // GENERATE VIDEO
+
 async function generateVideo(){
-  const prompt = $("prompt").value.trim();
-  const password = $("password").value;
-  const status = $("videoStatus");
-  const button = $("generate");
-  const preview = $("preview");
-  const download = $("videoDownload");
-  const mode = $("mode").value;
-  const imageFile = $("imageFile").files[0];
 
-  if(!prompt){
-    status.textContent = "Please enter a video prompt.";
-    return;
-  }
+const prompt = $("prompt").value.trim();
+const password = $("password").value;
+const status = $("videoStatus");
+const button = $("generate");
+const preview = $("preview");
+const download = $("videoDownload");
+const mode = $("mode").value;
+const imageFile = $("imageFile").files[0];
 
-  if(!password){
-    status.textContent = "Please enter your app password.";
-    return;
-  }
+if(!prompt){
+status.textContent = "Please enter a video prompt.";
+return;
+}
 
-  let imageData = null;
+if(!password){
+status.textContent = "Please enter your app password.";
+return;
+}
 
-  if(mode === "image"){
-    if(!imageFile){
-      status.textContent = "Please upload an image.";
-      return;
-    }
+let imageData = null;
 
-    if(imageFile.size > 10*1024*1024){
-      status.textContent = "Image must be smaller than 10 MB.";
-      return;
-    }
+if(mode === "image"){
 
-    try{
-      imageData = await new Promise((resolve,reject)=>{
-        const reader = new FileReader();
-        reader.onload = ()=>resolve(reader.result);
-        reader.onerror = ()=>reject(new Error("Image read failed"));
-        reader.readAsDataURL(imageFile);
-      });
-    }catch(error){
-      status.textContent = error.message;
-      return;
-    }
-  }
+if(!imageFile){
+status.textContent = "Please upload an image.";
+return;
+}
 
-  button.disabled = true;
-  button.textContent = "Generating...";
-  preview.hidden = true;
-  download.hidden = true;
-  status.textContent = "Sending video request...";
+if(imageFile.size > 10*1024*1024){
+status.textContent = "Image must be smaller than 10 MB.";
+return;
+}
 
-  try{
-    const response = await fetch("/api/generate",{
-      method:"POST",
-      headers:{
-        "Content-Type":"application/json",
-        "x-app-password":password
-      },
-      body:JSON.stringify({
-        mode:mode,
-        imageData:imageData,
-        prompt:prompt,
-        duration:$("duration").value,
-        ratio:$("ratio").value
-      })
-    });
+try{
 
-    const result = await response.json();
+imageData = await new Promise((resolve,reject)=>{
 
-    if(!response.ok){
-      throw new Error(
-        typeof result.error === "string"
-        ? result.error
-        : JSON.stringify(result.error || result)
-      );
-    }
+const reader = new FileReader();
 
-    if(!result.id){
-      throw new Error("Project ID was not received.");
-    }
+reader.onload = ()=>resolve(reader.result);
+reader.onerror = ()=>reject(new Error("Image read failed"));
 
-    localStorage.setItem("ajayLastProjectId",result.id);
-    status.textContent = "Video is being prepared...";
+reader.readAsDataURL(imageFile);
 
-    for(let i=0;i<60;i++){
-      await new Promise(resolve=>setTimeout(resolve,5000));
+});
 
-      const check = await fetch(
-        "/api/status/"+encodeURIComponent(result.id),
-        {headers:{"x-app-password":password}}
-      );
+}catch(error){
 
-      const data = await check.json();
+status.textContent = error.message;
+return;
 
-      if(!check.ok){
-        throw new Error(data.error || "Status check failed");
-      }
+}
 
-      status.textContent = "Video status: "+data.status;
+}
 
-      if(data.status === "complete"){
-        const url =
-          data.downloads?.[0]?.url ||
-          data.download?.url;
+button.disabled = true;
+button.textContent = "Generating...";
+preview.hidden = true;
+download.hidden = true;
+status.textContent = "Sending video request...";
 
-        if(!url){
-          throw new Error("Video download link not found.");
-        }
+try{
 
-        preview.src = url;
-        preview.hidden = false;
+const response = await fetch("/api/generate",{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"x-app-password":password
+},
+body:JSON.stringify({
+mode:mode,
+imageData:imageData,
+prompt:prompt,
+duration:$("duration").value,
+ratio:$("ratio").value
+})
+});
 
-        download.href = url;
-        download.target = "_blank";
-        download.rel = "noopener";
-        download.download = "AJAY-AI-STUDIO-Video.mp4";
-        download.hidden = false;
+const result = await response.json();
 
-        status.textContent = "Your video is ready!";
-        return;
-      }
+if(!response.ok){
+throw new Error(
+typeof result.error === "string"
+? result.error
+: JSON.stringify(result.error || result)
+);
+}
 
-      if(data.status === "error" || data.status === "canceled"){
-        throw new Error("Video generation failed.");
-      }
-    }
+if(!result.id){
+throw new Error("Project ID was not received.");
+}
 
-    status.textContent =
-      "Video is still processing. Try recovery later.";
+localStorage.setItem("ajayLastProjectId",result.id);
 
-  }catch(error){
-    status.textContent = "Error: "+error.message;
-  }finally{
-    button.disabled = false;
-    button.textContent = "Generate Video";
-  }
+status.textContent = "Video is being prepared...";
+
+for(let i=0;i<60;i++){
+
+await new Promise(resolve=>setTimeout(resolve,5000));
+
+const check = await fetch(
+"/api/status/"+encodeURIComponent(result.id),
+{headers:{"x-app-password":password}}
+);
+
+const data = await check.json();
+
+if(!check.ok){
+throw new Error(data.error || "Status check failed");
+}
+
+status.textContent = "Video status: "+data.status;
+
+if(data.status === "complete"){
+
+const url =
+data.downloads?.[0]?.url ||
+data.download?.url;
+
+if(!url){
+throw new Error("Video download link not found.");
+}
+
+preview.src = url;
+preview.hidden = false;
+
+download.href = url;
+download.target = "_blank";
+download.rel = "noopener";
+download.hidden = false;
+
+status.textContent = "Your video is ready!";
+return;
+
+}
+
+if(data.status === "error" ||
+data.status === "canceled"){
+throw new Error("Video generation failed.");
+}
+
+}
+
+status.textContent =
+"Video is still processing. Try recovery later.";
+
+}catch(error){
+
+status.textContent = "Error: "+error.message;
+
+}finally{
+
+button.disabled = false;
+button.textContent = "Generate Video";
+
+}
+
 }
 
 // RECOVER PREVIOUS VIDEO
+
 async function recoverVideo(){
-  const id = localStorage.getItem("ajayLastProjectId");
-  const password = $("password").value;
-  const status = $("videoStatus");
-  const preview = $("preview");
-  const download = $("videoDownload");
 
-  if(!id){
-    status.textContent = "No previous video found.";
-    return;
-  }
+const id = localStorage.getItem("ajayLastProjectId");
+const password = $("password").value;
+const status = $("videoStatus");
+const preview = $("preview");
+const download = $("videoDownload");
 
-  if(!password){
-    status.textContent = "Please enter your app password.";
-    return;
-  }
-
-  status.textContent = "Checking previous video...";
-
-  try{
-    const response = await fetch(
-      "/api/status/"+encodeURIComponent(id),
-      {headers:{"x-app-password":password}}
-    );
-
-    const data = await response.json();
-
-    if(!response.ok){
-      throw new Error(data.error || "Status check failed");
-    }
-
-    const url =
-      data.downloads?.[0]?.url ||
-      data.download?.url;
-
-    if(data.status === "complete" && url){
-      preview.src = url;
-      preview.hidden = false;
-      download.href = url;
-      download.hidden = false;
-      status.textContent = "Your previous video is ready!";
-    }else{
-      status.textContent = "Video status: "+data.status;
-    }
-
-  }catch(error){
-    status.textContent = "Error: "+error.message;
-  }
+if(!id){
+status.textContent = "No previous video found.";
+return;
 }
-  
+
+if(!password){
+status.textContent = "Please enter your app password.";
+return;
+}
+
+status.textContent = "Checking previous video...";
+
+try{
+
+const response = await fetch(
+"/api/status/"+encodeURIComponent(id),
+{headers:{"x-app-password":password}}
+);
+
+const data = await response.json();
+
+if(!response.ok){
+throw new Error(data.error || "Status check failed");
+}
+
+const url =
+data.downloads?.[0]?.url ||
+data.download?.url;
+
+if(data.status === "complete" && url){
+
+preview.src = url;
+preview.hidden = false;
+
+download.href = url;
+download.hidden = false;
+
+status.textContent = "Your previous video is ready!";
+
+}else{
+
+status.textContent = "Video status: "+data.status;
+
+}
+
+}catch(error){
+
+status.textContent = "Error: "+error.message;
+
+}
+
+}
+
 // CINEMA AI STORY PLANNER
-function generateCinemaPlan() {
-  
-  const story = document.getElementById("cinemaStory").value.trim();
-  const duration = Number(document.getElementById("cinemaDuration").value);
-  const status = document.getElementById("cinemaStatus");
-  const result = document.getElementById("cinemaResult");
 
-  if (!story) {
-    status.textContent = "Please write your story first.";
-    return;
-  }
+async function generateCinemaPlan(){
 
-  status.textContent = "Creating your cinema scene plan...";
-  result.textContent = "";
+const story = $("cinemaStory").value.trim();
 
-  try {
-    const plan = createScenePlan(story, duration);
+const duration =
+Number($("cinemaDuration").value);
 
-    status.textContent = "Cinema scene plan created successfully!";
+const password = $("password").value;
 
-    result.textContent = JSON.stringify(plan, null, 2);
-  } catch (error) {
-    status.textContent = "Error: " + error.message;
-  }
+const status = $("cinemaStatus");
+const result = $("cinemaResult");
+const button = $("cinemaGenerate");
+
+if(!story){
+status.textContent = "Please write your story first.";
+return;
 }
 
+if(!password){
+status.textContent =
+"Please enter your App Access Password above.";
+return;
+}
+
+let characters = [];
+
+const characterText =
+$("cinemaCharacters").value.trim();
+
+if(characterText){
+
+try{
+
+characters = JSON.parse(characterText);
+
+if(!Array.isArray(characters)){
+throw new Error("Characters must be a JSON array.");
+}
+
+}catch(error){
+
+status.textContent =
+"Character JSON Error: " + error.message;
+
+return;
+
+}
+
+}
+
+button.disabled = true;
+button.textContent = "Creating Scene Plan...";
+
+status.textContent =
+"Connecting to AJAY AI STUDIO Cinema Server...";
+
+result.innerHTML = "";
+
+try{
+
+const response = await fetch("/api/cinema/plan",{
+
+method:"POST",
+
+headers:{
+"Content-Type":"application/json",
+"x-app-password":password
+},
+
+body:JSON.stringify({
+
+story:story,
+durationMinutes:duration,
+characters:characters
+
+})
+
+});
+
+const data = await response.json();
+
+if(!response.ok){
+
+throw new Error(
+typeof data.error === "string"
+? data.error
+: JSON.stringify(data.error || data)
+);
+
+}
+
+if(!data.success || !data.plan){
+
+throw new Error("Cinema scene plan was not received.");
+
+}
+
+status.textContent =
+"Cinema Scene Plan Created Successfully!";
+
+const heading = document.createElement("h3");
+heading.textContent =
+"🎬 AJAY AI STUDIO - Cinema Results";
+
+result.appendChild(heading);
+
+const summary = document.createElement("p");
+
+summary.textContent =
+"Duration: " + data.plan.durationMinutes +
+" Minutes | Total Scenes: " + data.plan.totalScenes;
+
+result.appendChild(summary);
+
+const pre = document.createElement("pre");
+
+pre.textContent = JSON.stringify(data.plan,null,2);
+
+result.appendChild(pre);
+
+}catch(error){
+
+status.textContent =
+"Cinema Error: " + error.message;
+
+}finally{
+
+button.disabled = false;
+button.textContent = "Create Cinema Scene Plan";
+
+}
+
+}
 
 </script>
+
 </body>
 </html>
