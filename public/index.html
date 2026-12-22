@@ -150,6 +150,29 @@ Download Audio
 </a>
 </div>
 
+<!-- CINEMA AI STORY MAKER -->
+<div class="panel">
+  <h2>🎬 Cinema AI Story Maker</h2>
+
+  <label>Write Your Story</label>
+  <textarea id="cinemaStory"
+    placeholder="Write your complete story here..."></textarea>
+
+  <label>Movie Duration</label>
+  <select id="cinemaDuration">
+    <option value="1">1 Minute</option>
+    <option value="2">2 Minutes</option>
+    <option value="5">5 Minutes</option>
+  </select>
+
+  <button onclick="generateCinemaPlan()">
+    Create Cinema Scene Plan
+  </button>
+
+  <div id="cinemaStatus" class="status"></div>
+  <div id="cinemaResult" class="status"></div>
+</div>
+
 </main>
 
 <footer>AJAY AI STUDIO · Create Something Amazing</footer>
@@ -554,6 +577,33 @@ async function recoverVideo(){
     status.textContent = "Error: "+error.message;
   }
 }
+  
+// CINEMA AI STORY PLANNER
+function generateCinemaPlan() {
+  const story = document.getElementById("cinemaStory").value.trim();
+  const duration = Number(document.getElementById("cinemaDuration").value);
+  const status = document.getElementById("cinemaStatus");
+  const result = document.getElementById("cinemaResult");
+
+  if (!story) {
+    status.textContent = "Please write your story first.";
+    return;
+  }
+
+  status.textContent = "Creating your cinema scene plan...";
+  result.textContent = "";
+
+  try {
+    const plan = createScenePlan(story, duration);
+
+    status.textContent = "Cinema scene plan created successfully!";
+
+    result.textContent = JSON.stringify(plan, null, 2);
+  } catch (error) {
+    status.textContent = "Error: " + error.message;
+  }
+}
+
 </script>
 </body>
 </html>
