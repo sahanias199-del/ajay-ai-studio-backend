@@ -580,6 +580,7 @@ async function recoverVideo(){
   
 // CINEMA AI STORY PLANNER
 function generateCinemaPlan() {
+  
   const story = document.getElementById("cinemaStory").value.trim();
   const duration = Number(document.getElementById("cinemaDuration").value);
   const status = document.getElementById("cinemaStatus");
@@ -603,6 +604,7 @@ function generateCinemaPlan() {
     status.textContent = "Error: " + error.message;
   }
 }
+
 
 </script>
 </body>
