@@ -58,7 +58,7 @@ const server = http.createServer(async (req, res) => {
 
   const pathname = new URL(req.url, "http://localhost").pathname;
 
-  // CINEMA AI - STORY SCENE PLANNER
+  // CINEMA AI 4.0 - STORY SCENE PLANNER
   if (pathname === "/api/cinema/plan" && req.method === "POST") {
     try {
       if (!process.env.APP_ACCESS_PASSWORD) {
@@ -81,7 +81,11 @@ const server = http.createServer(async (req, res) => {
       const plan = createScenePlan(
         data.story,
         Number(data.durationMinutes) || 1,
-        data.characters || []
+        data.characters || [],
+        {
+          style: data.style,
+          language: data.language
+        }
       );
 
       return sendJson(res, 200, {
