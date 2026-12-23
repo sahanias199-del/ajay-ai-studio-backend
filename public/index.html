@@ -185,14 +185,14 @@ Download Audio
 </a>
 </div>
 
-<!-- CINEMA AI 3.1 -->
+<!-- CINEMA AI 4.0 -->
 
 <div class="panel">
 
-<h2>🎬 AJAY AI STUDIO - CINEMA AI 3.1</h2>
+<h2>🎬 AJAY AI STUDIO - CINEMA AI 4.0</h2>
 
 <p class="note">
-Create your movie story, manage multiple characters and generate cinematic scene plans.
+Create your movie story, manage multiple characters and prepare cinematic scene plans.
 </p>
 
 <h3>Step 1: Choose Your Working Mode</h3>
@@ -239,6 +239,17 @@ placeholder="Write your complete movie story here..."></textarea>
 </select>
 </div>
 </div>
+
+<label>Movie Language</label>
+<select id="cinemaLanguage">
+<option value="hindi">Hindi</option>
+<option value="english">English</option>
+<option value="bhojpuri">Bhojpuri</option>
+</select>
+
+<p class="note">
+Choose the language for the Cinema AI scene plan. This setting is sent to the planner; it does not automatically translate your story.
+</p>
 
 <hr>
 
@@ -303,7 +314,7 @@ Cancel Editing
 </div>
 
 <p class="note">
-Character Appearance Lock is enabled automatically by the Cinema AI backend.
+Character Appearance Lock is included in the Cinema AI scene plan.
 </p>
 
 <hr>
@@ -793,7 +804,7 @@ status.textContent = "Error: "+error.message;
 }
 
 // ==================================
-// CINEMA AI 3.1 CHARACTER MANAGEMENT
+// CINEMA AI 4.0 CHARACTER MANAGEMENT
 // ==================================
 
 let cinemaMode = "story";
@@ -1029,13 +1040,17 @@ list.appendChild(card);
 
 }
 
-// GENERATE CINEMA SCENE PLAN
+// GENERATE CINEMA AI 4.0 SCENE PLAN
 
 async function generateCinemaPlan(){
 
 const story = $("cinemaStory").value.trim();
 
 const duration = Number($("cinemaDuration").value);
+
+const style = $("cinemaStyle").value;
+
+const language = $("cinemaLanguage").value;
 
 const password = $("password").value;
 
@@ -1102,7 +1117,9 @@ body:JSON.stringify({
 
 story:story,
 durationMinutes:duration,
-characters:cinemaCharacters
+characters:cinemaCharacters,
+style:style,
+language:language
 
 })
 
@@ -1127,12 +1144,12 @@ throw new Error("Cinema scene plan was not received.");
 }
 
 status.textContent =
-"Cinema Scene Plan Created Successfully!";
+"Cinema AI 4.0 Scene Plan Created Successfully!";
 
 const heading = document.createElement("h3");
 
 heading.textContent =
-"🎬 AJAY AI STUDIO - Cinema Results";
+"🎬 AJAY AI STUDIO - Cinema AI 4.0 Results";
 
 result.appendChild(heading);
 
@@ -1144,6 +1161,25 @@ summary.textContent =
 " Minutes | Total Scenes: " + data.plan.totalScenes;
 
 result.appendChild(summary);
+
+const settings = document.createElement("p");
+
+const styleName =
+style === "realistic"
+? "Realistic Cinematic"
+: "3D Cartoon Animation";
+
+const languageName = {
+hindi:"Hindi",
+english:"English",
+bhojpuri:"Bhojpuri"
+}[language] || language;
+
+settings.textContent =
+"Selected Style: " + styleName +
+" | Selected Language: " + languageName;
+
+result.appendChild(settings);
 
 const characterSummary = document.createElement("p");
 
