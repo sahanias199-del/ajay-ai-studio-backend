@@ -1,10 +1,13 @@
 
-// AJAY AI STUDIO - CINEMA AI
-// Version 4.0
+// ============================================
+// AJAY AI STUDIO - CINEMA AI 5.0
 // Advanced Rule-Based Movie Scene Planner
-// Character Identity + Scene Assignment
+// Story First + Character First
+// Multiple Character Identity System
 // Hindi + English + Bhojpuri
 // 3D Cartoon + Realistic Cinematic
+// No External API Calls
+// ============================================
 
 function createScenePlan(
   story,
@@ -19,6 +22,10 @@ function createScenePlan(
     throw new Error("Please enter a story.");
   }
 
+  if (story.length > 20000) {
+    throw new Error("Story is too long. Maximum 20000 characters.");
+  }
+
   durationMinutes = Number(durationMinutes);
 
   if (![1, 2, 5].includes(durationMinutes)) {
@@ -29,6 +36,10 @@ function createScenePlan(
     throw new Error("Characters must be an array.");
   }
 
+  if (characters.length > 30) {
+    throw new Error("Maximum 30 characters are allowed.");
+  }
+
   if (!options || typeof options !== "object" || Array.isArray(options)) {
     throw new Error("Invalid movie settings.");
   }
@@ -37,21 +48,40 @@ function createScenePlan(
 
   // 2. MOVIE SETTINGS
 
-  const allowedLanguages = ["Hindi", "English", "Bhojpuri"];
+  const languageMap = {
+    hindi: "Hindi",
+    english: "English",
+    bhojpuri: "Bhojpuri"
+  };
 
-  const dialogueLanguage = allowedLanguages.includes(options.language)
-    ? options.language
-    : "Hindi";
+  const languageKey = String(options.language || "hindi")
+    .trim()
+    .toLowerCase();
 
-  const allowedStyles = ["3d", "realistic"];
+  const dialogueLanguage =
+    languageMap[languageKey] || "Hindi";
 
-  const movieStyle = allowedStyles.includes(options.style)
-    ? options.style
-    : "3d";
+  const styleKey = String(options.style || "3d")
+    .trim()
+    .toLowerCase();
+
+  const movieStyle =
+    ["realistic", "realistic-cinematic"].includes(styleKey)
+      ? "realistic"
+      : "3d";
+
+  const modeKey = String(options.mode || "story")
+    .trim()
+    .toLowerCase();
+
+  const generationMode =
+    ["character", "character-first"].includes(modeKey)
+      ? "character"
+      : "story";
 
   const styleDescription = movieStyle === "realistic"
-    ? "Photorealistic cinematic movie style, natural human appearance, realistic skin textures, believable environments, professional film lighting and realistic body movement."
-    : "High-quality cinematic 3D animated family film style, detailed characters, expressive faces, realistic fabric textures and smooth animation.";
+    ? "Photorealistic cinematic movie style, natural human appearance, realistic skin textures, detailed environments, professional film lighting and believable body movement."
+    : "High-quality cinematic 3D animated family film style, expressive characters, detailed faces, realistic fabric textures and smooth animation.";
 
   const sceneCount = durationMinutes * 10;
   const totalDurationSeconds = durationMinutes * 60;
@@ -65,16 +95,19 @@ function createScenePlan(
     ?.map(s => s.trim())
     .filter(Boolean) || [cleanStory];
 
-  // Divide story without unnecessarily repeating sentences.
-
   function distributeStory(text, sentenceList, count) {
 
     if (sentenceList.length >= count) {
 
       return Array.from({ length: count }, (_, index) => {
 
-        const start = Math.floor(index * sentenceList.length / count);
-        const end = Math.floor((index + 1) * sentenceList.length / count);
+        const start = Math.floor(
+          index * sentenceList.length / count
+        );
+
+        const end = Math.floor(
+          (index + 1) * sentenceList.length / count
+        );
 
         return sentenceList.slice(start, end).join(" ");
 
@@ -110,7 +143,9 @@ function createScenePlan(
       typeof character.name !== "string" ||
       !character.name.trim()
     ) {
-      throw new Error("Every character must have a valid name.");
+      throw new Error(
+        "Every character must have a valid name."
+      );
     }
 
     const profile = {
@@ -119,35 +154,39 @@ function createScenePlan(
 
       name: character.name.trim(),
 
-      age: String(character.age || ""),
+      age: String(character.age || "").trim(),
 
-      gender: String(character.gender || ""),
+      gender: String(character.gender || "").trim(),
 
-      face: String(character.face || ""),
+      face: String(character.face || "").trim(),
 
-      hair: String(character.hair || ""),
+      hair: String(character.hair || "").trim(),
 
-      clothes: String(character.clothes || ""),
+      clothes: String(character.clothes || "").trim(),
 
-      personality: String(character.personality || ""),
+      personality: String(character.personality || "").trim(),
 
       appearanceLock: true,
 
-      identityLock: true
+      identityLock: true,
+
+      consistencyPriority: "HIGH"
 
     };
 
     profile.visualIdentityPrompt = [
 
       `Character name: ${profile.name}`,
-      `Age: ${profile.age}`,
-      `Gender: ${profile.gender}`,
-      `Face: ${profile.face}`,
-      `Hair: ${profile.hair}`,
-      `Clothing: ${profile.clothes}`,
-      `Personality: ${profile.personality}`,
+      `Age: ${profile.age || "Not specified"}`,
+      `Gender: ${profile.gender || "Not specified"}`,
+      `Face: ${profile.face || "Maintain established face"}`,
+      `Hair: ${profile.hair || "Maintain established hairstyle"}`,
+      `Clothing: ${profile.clothes || "Maintain established clothing"}`,
+      `Personality: ${profile.personality || "As required by the story"}`,
 
-      "Maintain exactly the same face, hairstyle, clothing, body proportions, age and identity in every scene."
+      "Keep exactly the same face, hairstyle, clothing, age, body proportions and identity in every scene.",
+
+      "Never replace this character with a different person."
 
     ].join(". ");
 
@@ -155,7 +194,7 @@ function createScenePlan(
 
   });
 
-  // 5. CHARACTER ASSIGNMENT
+  // 5. CHARACTER NAME MATCHING
 
   function findSceneCharacters(sceneText) {
 
@@ -165,16 +204,74 @@ function createScenePlan(
 
       const name = character.name.toLowerCase();
 
+      // Match complete English names or Hindi/Bhojpuri names.
+      if (/^[a-z0-9 _-]+$/i.test(name)) {
+
+        const escapedName = name.replace(
+          /[.*+?^${}()|[\]\\]/g,
+          "\\$&"
+        );
+
+        const pattern = new RegExp(
+          "(^|[^a-z0-9])" +
+          escapedName +
+          "($|[^a-z0-9])",
+          "i"
+        );
+
+        return pattern.test(text);
+
+      }
+
       return text.includes(name);
 
     });
 
   }
 
-  // 6. CAMERA SETTINGS
+  // 6. CHARACTER ASSIGNMENT
+
+  function assignCharacters(sceneText, index) {
+
+    const mentionedCharacters =
+      findSceneCharacters(sceneText);
+
+    // Character First:
+    // All created characters remain part of the main movie cast.
+    if (generationMode === "character") {
+
+      return characterList;
+
+    }
+
+    // Story First:
+    // Use only characters identified in the scene.
+    if (mentionedCharacters.length > 0) {
+
+      return mentionedCharacters;
+
+    }
+
+    // If a character was established in the previous scene,
+    // maintain continuity when the current segment has no name.
+    if (index > 0) {
+
+      const previousCharacters =
+        findSceneCharacters(storySegments[index - 1]);
+
+      if (previousCharacters.length > 0) {
+        return previousCharacters;
+      }
+
+    }
+
+    return [];
+
+  }
+
+  // 7. CAMERA SETTINGS
 
   const cameraAngles = [
-
     "Wide establishing shot",
     "Medium cinematic shot",
     "Close-up facial shot",
@@ -185,11 +282,9 @@ function createScenePlan(
     "Side profile shot",
     "Emotional close-up",
     "Wide dramatic shot"
-
   ];
 
   const cameraMovements = [
-
     "Slow cinematic push-in",
     "Smooth camera tracking",
     "Slow panoramic movement",
@@ -200,13 +295,11 @@ function createScenePlan(
     "Smooth side tracking movement",
     "Gentle camera orbit",
     "Slow cinematic pull-back"
-
   ];
 
-  // 7. LIGHTING
+  // 8. LIGHTING SETTINGS
 
   const lightingStyles = [
-
     "Soft natural daylight with warm highlights",
     "Golden hour cinematic lighting",
     "Soft indoor window lighting",
@@ -217,13 +310,11 @@ function createScenePlan(
     "Cinematic night lighting",
     "Balanced natural lighting",
     "Dramatic cinematic backlighting"
-
   ];
 
-  // 8. SHOT TYPES
+  // 9. SHOT TYPES
 
   const shotTypes = [
-
     "Establishing shot",
     "Storytelling shot",
     "Character interaction shot",
@@ -234,10 +325,9 @@ function createScenePlan(
     "Character close-up",
     "Transition shot",
     "Final cinematic shot"
-
   ];
 
-  // 9. GENERATE SCENES
+  // 10. SCENE GENERATION
 
   const scenes = Array.from(
     { length: sceneCount },
@@ -245,9 +335,10 @@ function createScenePlan(
 
       const sceneNumber = index + 1;
 
-      const sceneStory = storySegments[index];
+      const sceneStory = storySegments[index] || "";
 
-      const sceneCharacters = findSceneCharacters(sceneStory);
+      const sceneCharacters =
+        assignCharacters(sceneStory, index);
 
       const cameraAngle =
         cameraAngles[index % cameraAngles.length];
@@ -272,20 +363,26 @@ function createScenePlan(
       // CHARACTER IDENTITY
 
       const characterDescription = sceneCharacters.length
-        ? sceneCharacters.map(c => c.visualIdentityPrompt).join(" | ")
-        : "Use the established movie character designs only when they are required by the story. Do not introduce random characters.";
+
+        ? sceneCharacters
+            .map(c => c.visualIdentityPrompt)
+            .join(" | ")
+
+        : "No registered main character is assigned to this scene. Do not invent or change established main characters.";
 
       // SCENE ACTION
 
       const sceneAction = sceneStory
-        ? `Show the story moment naturally: ${sceneStory}`
-        : "Create a natural visual transition that continues the movie story without introducing unrelated events.";
+
+        ? `Show this exact story moment naturally: ${sceneStory}`
+
+        : "Create a smooth visual transition that maintains the overall movie story.";
 
       const facialExpression =
         "Natural facial expressions, realistic eye movement, emotional reactions and believable gestures.";
 
       const environment =
-        "Create a detailed environment that supports the story and maintains continuity with surrounding scenes.";
+        "Create a detailed environment supporting the story and maintaining continuity with surrounding scenes.";
 
       // VISUAL PROMPT
 
@@ -297,7 +394,7 @@ function createScenePlan(
 
         `Movie style: ${styleDescription}.`,
 
-        `Story moment: ${sceneStory || "Visual transition based on the overall movie story."}.`,
+        `Story moment: ${sceneStory || "A natural visual transition based on the movie story."}.`,
 
         `Characters: ${characterDescription}.`,
 
@@ -315,13 +412,13 @@ function createScenePlan(
 
         `Shot type: ${shotType}.`,
 
-        "Maintain exact character face, hairstyle, clothing, age, body proportions and identity.",
+        "Maintain the exact registered character face, hairstyle, clothing, age and body proportions.",
+
+        "Never randomly change a character's identity.",
 
         "Maintain visual continuity between scenes.",
 
         "Use natural body movements and believable interactions.",
-
-        "Do not randomly change character designs.",
 
         "No unwanted text, logos or watermarks."
 
@@ -331,7 +428,7 @@ function createScenePlan(
 
       return {
 
-        sceneNumber: sceneNumber,
+        sceneNumber,
 
         durationSeconds: sceneDuration,
 
@@ -339,39 +436,42 @@ function createScenePlan(
 
         endTimeSeconds: (index + 1) * sceneDuration,
 
-        shotType: shotType,
+        shotType,
 
         storySegment: sceneStory,
 
-        description: `Scene ${sceneNumber}: ${sceneStory}`,
+        description:
+          `Scene ${sceneNumber}: ${sceneStory || "Visual transition"}`,
 
-        dialogueLanguage: dialogueLanguage,
+        dialogueLanguage,
 
-        dialogue: dialogue,
+        dialogue,
 
         narrationText: sceneStory,
 
-        charactersInScene: sceneCharacters.map(c => c.name),
+        charactersInScene:
+          sceneCharacters.map(c => c.name),
 
-        characterIdsInScene: sceneCharacters.map(c => c.characterId),
+        characterIdsInScene:
+          sceneCharacters.map(c => c.characterId),
 
         characterAppearance: characterDescription,
 
-        cameraAngle: cameraAngle,
+        cameraAngle,
 
         cameraDirection: cameraMovement,
 
-        lighting: lighting,
+        lighting,
 
-        environment: environment,
+        environment,
 
-        facialExpression: facialExpression,
+        facialExpression,
 
-        sceneAction: sceneAction,
+        sceneAction,
 
         visualStyle: styleDescription,
 
-        visualPrompt: visualPrompt,
+        visualPrompt,
 
         maintainCharacterConsistency: true,
 
@@ -382,29 +482,31 @@ function createScenePlan(
     }
   );
 
-  // 10. FINAL MOVIE PLAN
+  // 11. FINAL MOVIE PLAN
 
   return {
 
     project: "AJAY AI STUDIO CINEMA AI",
 
-    version: "4.0",
+    version: "5.0",
 
     generationMode: "rule-based",
+
+    cinemaMode: generationMode,
 
     aiProviderConnected: false,
 
     promptLanguage: "English",
 
-    dialogueLanguage: dialogueLanguage,
+    dialogueLanguage,
 
     movieStyle: movieStyle === "3d"
       ? "Cinematic 3D Cartoon Animation"
       : "Realistic Cinematic",
 
-    durationMinutes: durationMinutes,
+    durationMinutes,
 
-    totalDurationSeconds: totalDurationSeconds,
+    totalDurationSeconds,
 
     totalScenes: sceneCount,
 
@@ -412,9 +514,11 @@ function createScenePlan(
 
     settings: {
 
-      dialogueLanguage: dialogueLanguage,
+      cinemaMode: generationMode,
 
-      movieStyle: movieStyle,
+      dialogueLanguage,
+
+      movieStyle,
 
       characterConsistency: true,
 
@@ -442,13 +546,15 @@ function createScenePlan(
 
     characters: characterList,
 
-    scenes: scenes
+    scenes
 
   };
 
 }
 
+// ============================================
 // EXPORT MODULE
+// ============================================
 
 module.exports = {
   createScenePlan
