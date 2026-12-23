@@ -79,14 +79,15 @@ const server = http.createServer(async (req, res) => {
       const data = await readBody(req);
 
       const plan = createScenePlan(
-        data.story,
-        Number(data.durationMinutes) || 1,
-        data.characters || [],
-        {
-          style: data.style,
-          language: data.language
-        }
-      );
+  data.story,
+  Number(data.durationMinutes) || 1,
+  data.characters || [],
+  {
+    style: data.style,
+    language: data.language,
+    mode: data.cinemaMode
+  }
+);
 
       return sendJson(res, 200, {
         success: true,
