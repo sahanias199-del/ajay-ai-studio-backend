@@ -1042,6 +1042,8 @@ list.appendChild(card);
 
 // GENERATE CINEMA AI 4.0 SCENE PLAN
 
+
+
 async function generateCinemaPlan(){
 
 const story = $("cinemaStory").value.trim();
@@ -1119,7 +1121,8 @@ story:story,
 durationMinutes:duration,
 characters:cinemaCharacters,
 style:style,
-language:language
+language:language,
+cinemaMode:cinemaMode
 
 })
 
@@ -1144,19 +1147,20 @@ throw new Error("Cinema scene plan was not received.");
 }
 
 status.textContent =
-"Cinema AI 4.0 Scene Plan Created Successfully!";
+"Cinema AI 5.0 Scene Plan Created Successfully!";
 
 const heading = document.createElement("h3");
 
 heading.textContent =
-"🎬 AJAY AI STUDIO - Cinema AI 4.0 Results";
+"🎬 AJAY AI STUDIO - Cinema AI 5.0 Results";
 
 result.appendChild(heading);
 
 const summary = document.createElement("p");
 
 summary.textContent =
-"Mode: " + (cinemaMode === "story" ? "Story First" : "Character First") +
+"Mode: " +
+(data.plan.cinemaMode === "character" ? "Character First" : "Story First") +
 " | Duration: " + data.plan.durationMinutes +
 " Minutes | Total Scenes: " + data.plan.totalScenes;
 
@@ -1184,7 +1188,7 @@ result.appendChild(settings);
 const characterSummary = document.createElement("p");
 
 characterSummary.textContent =
-"Total Characters: " + cinemaCharacters.length;
+"Total Characters: " + data.plan.characters.length;
 
 result.appendChild(characterSummary);
 
