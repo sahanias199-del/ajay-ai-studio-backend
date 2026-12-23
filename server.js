@@ -41,6 +41,13 @@ async function readApiResponse(response) {
   }
 }
 
+function checkPassword(req) {
+  return Boolean(
+    process.env.APP_ACCESS_PASSWORD &&
+    req.headers["x-app-password"] === process.env.APP_ACCESS_PASSWORD
+  );
+}
+
 const server = http.createServer(async (req, res) => {
   console.log("REQUEST URL:", req.url);
 
@@ -58,7 +65,7 @@ const server = http.createServer(async (req, res) => {
 
   const pathname = new URL(req.url, "http://localhost").pathname;
 
-  // CINEMA AI - STORY SCENE PLANNER
+  // CINEMA AI 3.0 - STORY AND CHARACTER PLANNER
   if (pathname === "/api/cinema/plan" && req.method === "POST") {
     try {
       if (!process.env.APP_ACCESS_PASSWORD) {
@@ -67,10 +74,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
+      if (!checkPassword(req)) {
         return sendJson(res, 401, {
           error: "Wrong access password"
         });
@@ -78,10 +82,25 @@ const server = http.createServer(async (req, res) => {
 
       const data = await readBody(req);
 
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        return sendJson(res, 400, {
+          error: "Invalid Cinema AI request"
+        });
+      }
+
+      const options = {
+        mode: data.mode || data.options?.mode || "story-first",
+        language: data.language || data.options?.language || "Hindi",
+        visualStyle: data.visualStyle ||
+          data.options?.visualStyle ||
+          "realistic-cinematic"
+      };
+
       const plan = createScenePlan(
         data.story,
         Number(data.durationMinutes) || 1,
-        data.characters || []
+        data.characters || [],
+        options
       );
 
       return sendJson(res, 200, {
@@ -90,6 +109,8 @@ const server = http.createServer(async (req, res) => {
       });
 
     } catch (error) {
+      console.error("CINEMA PLAN ERROR:", error);
+
       return sendJson(res, 400, {
         error: error.message || "Cinema planning failed"
       });
@@ -129,10 +150,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
+      if (!checkPassword(req)) {
         return sendJson(res, 401, {
           error: "Wrong access password"
         });
@@ -343,10 +361,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
+      if (!checkPassword(req)) {
         return sendJson(res, 401, {
           error: "Wrong access password"
         });
@@ -394,10 +409,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
+      if (!checkPassword(req)) {
         return sendJson(res, 401, {
           error: "Wrong access password"
         });
@@ -434,10 +446,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
+      if (!checkPassword(req)) {
         return sendJson(res, 401, {
           error: "Wrong access password"
         });
@@ -509,10 +518,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
+      if (!checkPassword(req)) {
         return sendJson(res, 401, {
           error: "Wrong access password"
         });
