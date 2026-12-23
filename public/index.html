@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AJAY AI STUDIO</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#090b12;color:#f5f5f5;font-family:Arial,sans-serif}
@@ -16,6 +17,7 @@ h1{font-size:29px;margin-bottom:8px}
 .sub{color:#999eaf;margin-bottom:25px}
 .panel{background:#141824;border:1px solid #292e40;border-radius:16px;padding:22px;margin-bottom:20px}
 h2{color:#a99aff;margin-top:0}
+h3{color:#c5baff}
 label{display:block;margin:15px 0 8px;color:#c9cce0}
 textarea,input,select{
 width:100%;padding:14px;background:#090d17;color:white;
@@ -26,11 +28,12 @@ textarea{height:130px;resize:vertical}
 button{
 width:100%;padding:15px;border:0;border-radius:10px;
 background:#7865ee;color:white;font-size:16px;
-font-weight:bold;margin-top:18px
+font-weight:bold;margin-top:18px;cursor:pointer
 }
 button:disabled{opacity:.5}
 .secondary{background:#30374d}
-.note{font-size:12px;color:#999;margin-top:12px}
+.danger{background:#a33d52}
+.note{font-size:12px;color:#999;margin-top:12px;line-height:1.6}
 .status{margin-top:15px;color:#c5baff;white-space:pre-wrap;overflow-wrap:anywhere}
 video,audio{width:100%;margin-top:15px}
 a.download{
@@ -40,13 +43,29 @@ text-decoration:none;font-weight:bold
 }
 hr{border:0;border-top:1px solid #292e40;margin:25px 0}
 footer{text-align:center;color:#777;padding:25px;font-size:13px}
+.character-card{
+background:#0c111d;border:1px solid #343b50;
+border-radius:12px;padding:15px;margin-top:15px
+}
+.character-card h3{margin-top:0}
+.character-number{color:#a99aff;font-weight:bold}
+.small-button{padding:10px;font-size:13px;margin-top:10px}
+.result-box{
+background:#090d17;border:1px solid #343b50;
+border-radius:10px;padding:14px;margin-top:15px;
+white-space:pre-wrap;overflow-wrap:anywhere;
+color:#c5baff;font-size:13px;line-height:1.6;
+max-height:600px;overflow:auto
+}
 @media(max-width:550px){
 .grid{grid-template-columns:1fr}
 h1{font-size:25px}
 main{padding:12px}
+.panel{padding:16px}
 }
 </style>
 </head>
+
 <body>
 
 <header>
@@ -54,6 +73,7 @@ main{padding:12px}
 </header>
 
 <main>
+
 <h1>Create Your AI Video</h1>
 <p class="sub">Turn your imagination into videos with AI.</p>
 
@@ -145,33 +165,102 @@ Listen to a short sample before generating a long script.
 <div id="voiceStatus" class="status"></div>
 
 <audio id="audioPreview" controls hidden></audio>
-<a id="audioDownload" class="download" hidden>
-Download Audio
-</a>
+<a id="audioDownload" class="download" hidden>Download Audio</a>
 </div>
 
-<!-- CINEMA AI STORY MAKER -->
+<!-- CINEMA AI 3.0 -->
 <div class="panel">
-  <h2>🎬 Cinema AI Story Maker</h2>
 
-  <label>Write Your Story</label>
-  <textarea id="cinemaStory"
-    placeholder="यहाँ अपनी पूरी कहानी लिखें..."></textarea>
+<h2>🎬 AJAY CINEMA AI 3.0</h2>
 
-  <label>Story Duration</label>
-  <select id="cinemaDuration">
-    <option value="1">1 Minute</option>
-    <option value="2">2 Minutes</option>
-    <option value="5">5 Minutes</option>
-  </select>
+<p class="note">
+Create a movie scene plan with characters, dialogues,
+image prompts and video prompts. Rule-based planning:
+no external AI API or credits required.
+</p>
 
-  <button onclick="generateCinemaPlan()">
-    Create Story Scenes
-  </button>
+<label>Choose Your Working Mode</label>
+<select id="cinemaMode" onchange="updateCinemaMode()">
+<option value="story-first">Story First - Start With Story</option>
+<option value="character-first">Character First - Create Characters First</option>
+</select>
 
-  <div id="cinemaStatus" class="status"></div>
+<div id="modeDescription" class="note">
+Write your story first. You can optionally add character details below.
+</div>
 
-  <pre id="cinemaResult" style="white-space:pre-wrap;overflow-wrap:anywhere;color:#c5baff"></pre>
+<label>Write Your Story</label>
+<textarea id="cinemaStory"
+maxlength="20000"
+placeholder="यहाँ अपनी पूरी कहानी लिखें..."></textarea>
+
+<div class="grid">
+<div>
+<label>Movie Duration</label>
+<select id="cinemaDuration">
+<option value="1">1 Minute - 10 Scenes</option>
+<option value="2">2 Minutes - 20 Scenes</option>
+<option value="5">5 Minutes - 50 Scenes</option>
+</select>
+</div>
+
+<div>
+<label>Story Language</label>
+<select id="cinemaLanguage">
+<option value="Hindi">Hindi</option>
+<option value="English">English</option>
+<option value="Bhojpuri">Bhojpuri</option>
+</select>
+</div>
+</div>
+
+<label>Visual Style</label>
+<select id="cinemaStyle">
+<option value="realistic-cinematic">Realistic Cinematic</option>
+<option value="3d-cartoon">3D Cartoon</option>
+</select>
+
+<hr>
+
+<h3>👥 Character Creation</h3>
+
+<p class="note">
+Add every main character separately.
+Example: Raju, Mother, Father, Friend.
+Each character gets a separate appearance lock.
+</p>
+
+<div id="characterList"></div>
+
+<button type="button" class="secondary" onclick="addCharacter()">
++ Add New Character
+</button>
+
+<p class="note">
+Maximum 20 characters. Character names should be unique.
+In Story First mode, adding characters is optional.
+In Character First mode, at least one character is required.
+</p>
+
+<label>App Access Password</label>
+<input id="cinemaPassword" type="password"
+placeholder="Enter your app password">
+
+<button id="cinemaGenerate" onclick="generateCinemaPlan()">
+Create Cinema Scene Plan
+</button>
+
+<div id="cinemaStatus" class="status"></div>
+
+<div id="cinemaSummary" hidden class="result-box"></div>
+
+<div id="cinemaResult" hidden class="result-box"></div>
+
+<button id="copyCinemaPlan" class="secondary"
+onclick="copyCinemaPlan()" hidden>
+Copy Complete Cinema Plan
+</button>
+
 </div>
 
 </main>
@@ -181,10 +270,9 @@ Download Audio
 <script>
 const $ = id => document.getElementById(id);
 
-const modeSelect = $("mode");
-
-modeSelect.addEventListener("change",()=>{
-  $("imageUploadBox").hidden = modeSelect.value !== "image";
+// VIDEO MODE
+$("mode").addEventListener("change",()=>{
+  $("imageUploadBox").hidden = $("mode").value !== "image";
 });
 
 // VOICE LIBRARY
@@ -354,9 +442,7 @@ async function generateVoice(){
 
       if(data.status === "complete"){
         if(!audioUrl){
-          throw new Error(
-            "Audio is ready, but download URL was not found. Please share the status response."
-          );
+          throw new Error("Audio is ready, but download URL was not found.");
         }
 
         audio.src = audioUrl;
@@ -528,26 +614,173 @@ async function generateVideo(){
   }
 }
 
-// CINEMA AI STORY PLANNER
+// CINEMA AI MODE
+function updateCinemaMode(){
+  const mode = $("cinemaMode").value;
+
+  if(mode === "character-first"){
+    $("modeDescription").textContent =
+      "Create your characters first, then write your movie story. At least one character is required.";
+  }else{
+    $("modeDescription").textContent =
+      "Write your story first. Add character details below if you want to lock their appearance. This free version does not automatically identify characters from story text.";
+  }
+}
+
+// CHARACTER CREATION
+let characterCounter = 0;
+
+function addCharacter(){
+  if($("characterList").children.length >= 20){
+    alert("Maximum 20 characters allowed.");
+    return;
+  }
+
+  characterCounter++;
+
+  const card = document.createElement("div");
+  card.className = "character-card";
+
+  card.innerHTML = `
+    <div class="character-number">
+      Character ${characterCounter}
+    </div>
+
+    <label>Character Name *</label>
+    <input class="char-name" maxlength="60"
+      placeholder="Example: Raju">
+
+    <div class="grid">
+      <div>
+        <label>Age</label>
+        <input class="char-age" placeholder="Example: 25">
+      </div>
+      <div>
+        <label>Gender</label>
+        <select class="char-gender">
+          <option value="">Select Gender</option>
+          <option>Male</option>
+          <option>Female</option>
+          <option>Other</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Face Details</label>
+    <input class="char-face"
+      placeholder="Example: Oval face, brown eyes">
+
+    <label>Hair Details</label>
+    <input class="char-hair"
+      placeholder="Example: Short black hair">
+
+    <label>Clothes Details</label>
+    <input class="char-clothes"
+      placeholder="Example: Blue shirt and black trousers">
+
+    <label>Personality</label>
+    <textarea class="char-personality"
+      placeholder="Example: Kind, brave and helpful"></textarea>
+
+    <button type="button" class="danger small-button remove-character">
+      Remove This Character
+    </button>
+  `;
+
+  card.querySelector(".remove-character").addEventListener("click",()=>{
+    card.remove();
+    refreshCharacterNumbers();
+  });
+
+  $("characterList").appendChild(card);
+  refreshCharacterNumbers();
+}
+
+function refreshCharacterNumbers(){
+  const cards = $("characterList").children;
+
+  Array.from(cards).forEach((card,index)=>{
+    card.querySelector(".character-number").textContent =
+      "Character " + (index+1);
+  });
+}
+
+// READ CHARACTER DETAILS
+function getCharacters(){
+  const cards = $("characterList").children;
+  const characters = [];
+
+  Array.from(cards).forEach(card=>{
+    characters.push({
+      name:card.querySelector(".char-name").value.trim(),
+      age:card.querySelector(".char-age").value.trim(),
+      gender:card.querySelector(".char-gender").value,
+      face:card.querySelector(".char-face").value.trim(),
+      hair:card.querySelector(".char-hair").value.trim(),
+      clothes:card.querySelector(".char-clothes").value.trim(),
+      personality:card.querySelector(".char-personality").value.trim()
+    });
+  });
+
+  return characters;
+}
+
+// GENERATE CINEMA PLAN
+let latestCinemaPlan = null;
+
 async function generateCinemaPlan(){
   const story = $("cinemaStory").value.trim();
-  const durationMinutes = $("cinemaDuration").value;
-  const password = $("password").value;
+  const durationMinutes = Number($("cinemaDuration").value);
+  const password = $("cinemaPassword").value ||
+                   $("password").value;
+
+  const mode = $("cinemaMode").value;
+  const language = $("cinemaLanguage").value;
+  const visualStyle = $("cinemaStyle").value;
+
+  const characters = getCharacters();
+
   const status = $("cinemaStatus");
-  const resultBox = $("cinemaResult");
+  const button = $("cinemaGenerate");
 
   if(!story){
-    status.textContent = "Please write your story.";
+    status.textContent = "Please write your movie story.";
     return;
   }
 
   if(!password){
-    status.textContent = "Please enter your app password above.";
+    status.textContent = "Please enter your app access password.";
     return;
   }
 
-  status.textContent = "Creating your story scenes...";
-  resultBox.textContent = "";
+  if(mode === "character-first" && characters.length === 0){
+    status.textContent =
+      "Character First mode requires at least one character.";
+    return;
+  }
+
+  if(characters.some(character=>!character.name)){
+    status.textContent =
+      "Please enter a name for every character or remove empty character cards.";
+    return;
+  }
+
+  const names = characters.map(c=>c.name.toLowerCase());
+
+  if(new Set(names).size !== names.length){
+    status.textContent =
+      "Character names must be unique.";
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Creating Scene Plan...";
+
+  $("cinemaSummary").hidden = true;
+  $("cinemaResult").hidden = true;
+  $("copyCinemaPlan").hidden = true;
+
+  status.textContent = "Preparing your Cinema AI movie plan...";
 
   try{
     const response = await fetch("/api/cinema/plan",{
@@ -558,8 +791,11 @@ async function generateCinemaPlan(){
       },
       body:JSON.stringify({
         story:story,
-        durationMinutes:Number(durationMinutes),
-        characters:[]
+        durationMinutes:durationMinutes,
+        characters:characters,
+        mode:mode,
+        language:language,
+        visualStyle:visualStyle
       })
     });
 
@@ -569,11 +805,60 @@ async function generateCinemaPlan(){
       throw new Error(data.error || "Cinema AI request failed.");
     }
 
-    resultBox.textContent = JSON.stringify(data.plan,null,2);
-    status.textContent = "Your Cinema AI story plan is ready!";
+    if(!data.plan){
+      throw new Error("Cinema AI plan was not received.");
+    }
+
+    latestCinemaPlan = data.plan;
+
+    $("cinemaSummary").textContent =
+      "PROJECT: " + data.plan.project +
+      "\nVERSION: " + data.plan.version +
+      "\nMODE: " + data.plan.mode +
+      "\nLANGUAGE: " + data.plan.language +
+      "\nVISUAL STYLE: " + data.plan.visualStyle +
+      "\nDURATION: " + data.plan.durationMinutes + " minutes" +
+      "\nTOTAL SCENES: " + data.plan.totalScenes +
+      "\nTOTAL CHARACTERS: " + data.plan.characters.length +
+      "\n\nCharacter Consistency: ENABLED";
+
+    $("cinemaSummary").hidden = false;
+
+    $("cinemaResult").textContent =
+      JSON.stringify(data.plan,null,2);
+
+    $("cinemaResult").hidden = false;
+    $("copyCinemaPlan").hidden = false;
+
+    status.textContent =
+      "Cinema AI Scene Plan Created Successfully!";
 
   }catch(error){
     status.textContent = "Error: " + error.message;
+  }finally{
+    button.disabled = false;
+    button.textContent = "Create Cinema Scene Plan";
+  }
+}
+
+// COPY CINEMA PLAN
+async function copyCinemaPlan(){
+  if(!latestCinemaPlan){
+    $("cinemaStatus").textContent = "No Cinema plan available.";
+    return;
+  }
+
+  try{
+    await navigator.clipboard.writeText(
+      JSON.stringify(latestCinemaPlan,null,2)
+    );
+
+    $("cinemaStatus").textContent =
+      "Complete Cinema AI plan copied successfully!";
+
+  }catch(error){
+    $("cinemaStatus").textContent =
+      "Copy failed. Please select and copy the result manually.";
   }
 }
 
@@ -628,5 +913,6 @@ async function recoverVideo(){
   }
 }
 </script>
+
 </body>
 </html>
