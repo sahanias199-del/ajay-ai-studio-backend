@@ -1,678 +1,566 @@
 
-const http = require("http");
-const fs = require("fs");
-const path = require("path");
-const { createScenePlan } = require("./cinema");
+"use strict";
 
-const MAX_BODY_SIZE = 20 * 1024 * 1024;
-const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+// ============================================
+// AJAY AI STUDIO - CINEMA AI 5.2
+// Rule-Based Movie Scene Planner
+// No external API calls
+// No server startup
+// No API credits used
+// ============================================
 
-// SEND JSON RESPONSE
-function sendJson(res, status, data) {
-  if (res.writableEnded) return;
 
-  res.writeHead(status, {
-    "Content-Type": "application/json; charset=utf-8"
-  });
+// --------------------------------------------
+// BASIC SETTINGS
+// --------------------------------------------
 
-  res.end(JSON.stringify(data));
+const PROJECT_NAME = "AJAY AI STUDIO - CINEMA AI";
+
+const ALLOWED_DURATIONS = [1, 2, 5];
+
+const SCENE_DURATION = 6;
+
+
+// --------------------------------------------
+// TEXT HELPERS
+// --------------------------------------------
+
+function cleanText(value, fallback = "") {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+
+  return value.trim();
 }
 
-// READ REQUEST BODY
-async function readBody(req) {
-  let body = "";
-  let size = 0;
 
-  for await (const chunk of req) {
-    size += chunk.length;
-
-    if (size > MAX_BODY_SIZE) {
-      const error = new Error(
-        "Request is too large. Use a smaller image."
-      );
-      error.statusCode = 413;
-      throw error;
-    }
-
-    body += chunk.toString("utf8");
-  }
-
-  if (!body.trim()) {
-    const error = new Error("Request body is empty");
-    error.statusCode = 400;
-    throw error;
-  }
-
-  try {
-    return JSON.parse(body);
-  } catch {
-    const error = new Error("Invalid JSON request");
-    error.statusCode = 400;
-    throw error;
-  }
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// READ MAGIC HOUR API RESPONSE
-async function readApiResponse(response) {
-  const text = await response.text();
 
-  try {
-    return JSON.parse(text);
-  } catch {
-    return {
-      error: text || "Invalid API response"
-    };
-  }
+function makeId(value, index) {
+  const base = cleanText(value, "character")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  return (base || "character") + "-" + (index + 1);
 }
 
-// CHECK APP PASSWORD
-function checkAppPassword(req, res) {
-  if (!process.env.APP_ACCESS_PASSWORD) {
-    sendJson(res, 500, {
-      error: "App password is not configured"
-    });
-    return false;
-  }
 
-  if (
-    req.headers["x-app-password"] !==
-    process.env.APP_ACCESS_PASSWORD
-  ) {
-    sendJson(res, 401, {
-      error: "Wrong access password"
-    });
-    return false;
-  }
-
-  return true;
+function splitSentences(story) {
+  return cleanText(story)
+    .replace(/\r/g, " ")
+    .split(/(?<=[.!?।])\s+|\n+/)
+    .map(item => item.trim())
+    .filter(Boolean);
 }
 
-// CHECK MAGIC HOUR CONFIGURATION
-function checkMagicHourConfig(res) {
-  if (
-    !process.env.MAGIC_HOUR_API_KEY ||
-    !process.env.APP_ACCESS_PASSWORD
-  ) {
-    sendJson(res, 500, {
-      error: "Server secrets are not configured"
-    });
-    return false;
+
+function splitStory(story, sceneCount) {
+  const sentences = splitSentences(story);
+
+  if (sentences.length === 0) {
+    return Array.from(
+      { length: sceneCount },
+      () => ""
+    );
   }
 
-  return true;
-}
-
-// MAIN SERVER
-const server = http.createServer(async (req, res) => {
-  console.log("REQUEST URL:", req.url);
-
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader(
-    "Access-Control-Allow-Methods",
-    "GET, POST, OPTIONS"
-  );
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "Content-Type, x-app-password"
+  const scenes = Array.from(
+    { length: sceneCount },
+    () => []
   );
 
-  if (req.method === "OPTIONS") {
-    res.writeHead(204);
-    return res.end();
-  }
-
-  let pathname;
-
-  try {
-    pathname = new URL(
-      req.url,
-      "http://localhost"
-    ).pathname;
-  } catch {
-    return sendJson(res, 400, {
-      error: "Invalid request URL"
-    });
-  }
-
-  // ==========================================
-  // CINEMA AI - STORY SCENE PLANNER
-  // No external AI API call or Magic Hour credits
-  // ==========================================
-
-  if (
-    pathname === "/api/cinema/plan" &&
-    req.method === "POST"
-  ) {
-    try {
-      if (!checkAppPassword(req, res)) return;
-
-      const data = await readBody(req);
-
-      if (
-        !data ||
-        typeof data !== "object" ||
-        Array.isArray(data)
-      ) {
-        return sendJson(res, 400, {
-          error: "Invalid Cinema project data"
-        });
-      }
-
-      const plan = createScenePlan(
-        data.story,
-        Number(data.durationMinutes) || 1,
-        data.characters || [],
-        {
-          style: data.style,
-          language: data.language,
-          mode: data.cinemaMode
-        }
-      );
-
-      return sendJson(res, 200, {
-        success: true,
-        plan
-      });
-
-    } catch (error) {
-      console.error("CINEMA PLAN ERROR:", error);
-
-      return sendJson(
-        res,
-        error.statusCode || 400,
-        {
-          error: error.message || "Cinema planning failed"
-        }
-      );
-    }
-  }
-
-  // ==========================================
-  // HOME PAGE
-  // ==========================================
-
-  if (
-    pathname === "/" &&
-    req.method === "GET"
-  ) {
-    fs.readFile(
-      path.join(__dirname, "public", "index.html"),
-      (error, html) => {
-        if (error) {
-          console.error("HOME PAGE ERROR:", error);
-          res.writeHead(500);
-          return res.end("Page could not be loaded.");
-        }
-
-        res.writeHead(200, {
-          "Content-Type": "text/html; charset=utf-8"
-        });
-
-        res.end(html);
-      }
+  sentences.forEach((sentence, index) => {
+    const sceneIndex = Math.min(
+      Math.floor(index * sceneCount / sentences.length),
+      sceneCount - 1
     );
 
-    return;
-  }
-
-  // ==========================================
-  // GENERATE VIDEO
-  // ==========================================
-
-  if (
-    pathname === "/api/generate" &&
-    req.method === "POST"
-  ) {
-    try {
-      if (!checkMagicHourConfig(res)) return;
-      if (!checkAppPassword(req, res)) return;
-
-      const data = await readBody(req);
-      const mode = data.mode || "text";
-
-      if (!["text", "image"].includes(mode)) {
-        return sendJson(res, 400, {
-          error: "Invalid video mode"
-        });
-      }
-
-      if (
-        typeof data.prompt !== "string" ||
-        !data.prompt.trim() ||
-        data.prompt.length > 2000
-      ) {
-        return sendJson(res, 400, {
-          error: "Please enter a valid video description"
-        });
-      }
-
-      const duration = Number(data.duration) || 5;
-
-      if (
-        !Number.isInteger(duration) ||
-        duration < 1 ||
-        duration > 300
-      ) {
-        return sendJson(res, 400, {
-          error: "Duration must be between 1 and 300 seconds"
-        });
-      }
-
-      const ratio = [
-        "9:16",
-        "16:9",
-        "1:1"
-      ].includes(data.ratio)
-        ? data.ratio
-        : "9:16";
-
-      let response;
-
-      // TEXT TO VIDEO
-      if (mode === "text") {
-        response = await fetch(
-          "https://api.magichour.ai/v1/text-to-video",
-          {
-            method: "POST",
-            headers: {
-              "Authorization":
-                `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              end_seconds: duration,
-              style: {
-                prompt: data.prompt.trim()
-              },
-              aspect_ratio: ratio,
-              audio: false,
-              model: "ltx-2.5",
-              name: "AJAY AI STUDIO Video",
-              resolution: "480p"
-            })
-          }
-        );
-      }
-
-      // IMAGE TO VIDEO
-      else {
-        if (
-          typeof data.imageData !== "string" ||
-          data.imageData.length > 14 * 1024 * 1024
-        ) {
-          return sendJson(res, 400, {
-            error: "Please upload an image smaller than 10 MB"
-          });
-        }
-
-        const match = data.imageData.match(
-          /^data:(image\/(png|jpeg|jpg|webp));base64,([A-Za-z0-9+/]+={0,2})$/
-        );
-
-        if (!match) {
-          return sendJson(res, 400, {
-            error: "Only PNG, JPG, JPEG and WEBP images are supported"
-          });
-        }
-
-        const mimeType = match[1];
-        const extension =
-          match[2] === "jpg" ? "jpeg" : match[2];
-
-        const imageBuffer = Buffer.from(
-          match[3],
-          "base64"
-        );
-
-        if (
-          imageBuffer.length === 0 ||
-          imageBuffer.length > MAX_IMAGE_SIZE
-        ) {
-          return sendJson(res, 400, {
-            error: "Image must be smaller than 10 MB"
-          });
-        }
-
-        // GET UPLOAD URL
-        const uploadResponse = await fetch(
-          "https://api.magichour.ai/v1/files/upload-urls",
-          {
-            method: "POST",
-            headers: {
-              "Authorization":
-                `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              items: [
-                {
-                  type: "image",
-                  extension: extension
-                }
-              ]
-            })
-          }
-        );
-
-        const uploadResult = await readApiResponse(
-          uploadResponse
-        );
-
-        if (
-          !uploadResponse.ok ||
-          !Array.isArray(uploadResult.items) ||
-          !uploadResult.items[0]
-        ) {
-          return sendJson(res, 502, {
-            error:
-              uploadResult.error?.message ||
-              uploadResult.error ||
-              "Image upload URL failed"
-          });
-        }
-
-        const fileInfo = uploadResult.items[0];
-
-        if (
-          !fileInfo.upload_url ||
-          !fileInfo.file_path
-        ) {
-          return sendJson(res, 502, {
-            error: "Invalid upload information"
-          });
-        }
-
-        // UPLOAD IMAGE
-        const putResponse = await fetch(
-          fileInfo.upload_url,
-          {
-            method: "PUT",
-            headers: {
-              "Content-Type": mimeType
-            },
-            body: imageBuffer
-          }
-        );
-
-        if (!putResponse.ok) {
-          return sendJson(res, 502, {
-            error: "Image upload failed"
-          });
-        }
-
-        // CREATE IMAGE VIDEO
-        response = await fetch(
-          "https://api.magichour.ai/v1/image-to-video",
-          {
-            method: "POST",
-            headers: {
-              "Authorization":
-                `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              assets: {
-                image_file_path: fileInfo.file_path
-              },
-              end_seconds: duration,
-              style: {
-                prompt: data.prompt.trim()
-              },
-              audio: false,
-              model: "ltx-2.5",
-              name: "AJAY AI STUDIO Image Video",
-              resolution: "480p"
-            })
-          }
-        );
-      }
-
-      const result = await readApiResponse(response);
-
-      return sendJson(
-        res,
-        response.status,
-        result
-      );
-
-    } catch (error) {
-      console.error("GENERATE ERROR:", error);
-
-      return sendJson(
-        res,
-        error.statusCode || 500,
-        {
-          error: error.message || "Video generation failed"
-        }
-      );
-    }
-  }
-
-  // ==========================================
-  // VIDEO STATUS
-  // ==========================================
-
-  if (
-    pathname.startsWith("/api/status/") &&
-    req.method === "GET"
-  ) {
-    try {
-      if (!checkMagicHourConfig(res)) return;
-      if (!checkAppPassword(req, res)) return;
-
-      const id = pathname.split("/").pop();
-
-      if (!id) {
-        return sendJson(res, 400, {
-          error: "Missing video ID"
-        });
-      }
-
-      const response = await fetch(
-        `https://api.magichour.ai/v1/video-projects/${encodeURIComponent(id)}`,
-        {
-          method: "GET",
-          headers: {
-            "Authorization":
-              `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
-          }
-        }
-      );
-
-      const result = await readApiResponse(response);
-
-      return sendJson(
-        res,
-        response.status,
-        result
-      );
-
-    } catch (error) {
-      console.error("STATUS ERROR:", error);
-
-      return sendJson(res, 500, {
-        error: error.message || "Status check failed"
-      });
-    }
-  }
-
-  // ==========================================
-  // GET AVAILABLE VOICES
-  // ==========================================
-
-  if (
-    pathname === "/api/voices" &&
-    req.method === "GET"
-  ) {
-    try {
-      if (!checkMagicHourConfig(res)) return;
-      if (!checkAppPassword(req, res)) return;
-
-      const response = await fetch(
-        "https://api.magichour.ai/v1/voices?limit=100",
-        {
-          headers: {
-            "Authorization":
-              `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
-          }
-        }
-      );
-
-      const result = await readApiResponse(response);
-
-      return sendJson(
-        res,
-        response.status,
-        result
-      );
-
-    } catch (error) {
-      console.error("VOICES ERROR:", error);
-
-      return sendJson(res, 500, {
-        error: error.message || "Could not load voices"
-      });
-    }
-  }
-
-  // ==========================================
-  // AI VOICE GENERATOR
-  // ==========================================
-
-  if (
-    pathname === "/api/voice-generate" &&
-    req.method === "POST"
-  ) {
-    try {
-      if (!checkMagicHourConfig(res)) return;
-      if (!checkAppPassword(req, res)) return;
-
-      const data = await readBody(req);
-
-      if (
-        typeof data.text !== "string" ||
-        !data.text.trim() ||
-        data.text.length > 5000
-      ) {
-        return sendJson(res, 400, {
-          error: "Please enter a valid voice script"
-        });
-      }
-
-      if (
-        typeof data.voiceName !== "string" ||
-        !data.voiceName.trim()
-      ) {
-        return sendJson(res, 400, {
-          error: "Please select a voice"
-        });
-      }
-
-      const response = await fetch(
-        "https://api.magichour.ai/v1/ai-voice-generator",
-        {
-          method: "POST",
-          headers: {
-            "Authorization":
-              `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            style: {
-              prompt: data.text.trim(),
-              voice_name: data.voiceName.trim()
-            },
-            name: "AJAY AI STUDIO Voice"
-          })
-        }
-      );
-
-      const result = await readApiResponse(response);
-
-      return sendJson(
-        res,
-        response.status,
-        result
-      );
-
-    } catch (error) {
-      console.error("VOICE GENERATE ERROR:", error);
-
-      return sendJson(
-        res,
-        error.statusCode || 500,
-        {
-          error: error.message || "Voice generation failed"
-        }
-      );
-    }
-  }
-
-  // ==========================================
-  // VOICE STATUS
-  // ==========================================
-
-  if (
-    pathname.startsWith("/api/voice-status/") &&
-    req.method === "GET"
-  ) {
-    try {
-      if (!checkMagicHourConfig(res)) return;
-      if (!checkAppPassword(req, res)) return;
-
-      const id = pathname.split("/").pop();
-
-      if (!id) {
-        return sendJson(res, 400, {
-          error: "Missing audio ID"
-        });
-      }
-
-      const response = await fetch(
-        `https://api.magichour.ai/v1/audio-projects/${encodeURIComponent(id)}`,
-        {
-          method: "GET",
-          headers: {
-            "Authorization":
-              `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
-          }
-        }
-      );
-
-      const result = await readApiResponse(response);
-
-      return sendJson(
-        res,
-        response.status,
-        result
-      );
-
-    } catch (error) {
-      console.error("VOICE STATUS ERROR:", error);
-
-      return sendJson(res, 500, {
-        error: error.message || "Voice status failed"
-      });
-    }
-  }
-
-  // ==========================================
-  // NOT FOUND
-  // ==========================================
-
-  return sendJson(res, 404, {
-    error: "Not found"
+    scenes[sceneIndex].push(sentence);
   });
-});
 
-// ==========================================
-// START SERVER
-// ==========================================
+  return scenes.map((items, index) => {
+    if (items.length > 0) {
+      return items.join(" ");
+    }
 
-const PORT = process.env.PORT || 3000;
+    return "";
+  });
+}
 
-server.listen(PORT, () => {
-  console.log(
-    `AJAY AI STUDIO running on port ${PORT}`
+
+// --------------------------------------------
+// CHARACTER HELPERS
+// --------------------------------------------
+
+function createCharacterProfiles(characters) {
+  if (!Array.isArray(characters)) {
+    return [];
+  }
+
+  return characters
+    .filter(character => {
+      return character &&
+        typeof character === "object" &&
+        cleanText(character.name);
+    })
+    .map((character, index) => {
+      const name = cleanText(character.name);
+
+      const age = cleanText(character.age, "Not specified");
+      const gender = cleanText(character.gender, "Not specified");
+      const face = cleanText(character.face, "Not specified");
+      const hair = cleanText(character.hair, "Not specified");
+      const clothes = cleanText(character.clothes, "Not specified");
+      const personality = cleanText(
+        character.personality,
+        "Not specified"
+      );
+
+      const visualIdentityPrompt = [
+        "Character name: " + name,
+        "Age: " + age,
+        "Gender: " + gender,
+        "Face: " + face,
+        "Hair: " + hair,
+        "Clothing: " + clothes,
+        "Personality: " + personality
+      ].join(". ");
+
+      return {
+        id: cleanText(character.id) || makeId(name, index),
+        name,
+        age,
+        gender,
+        face,
+        hair,
+        clothes,
+        personality,
+
+        appearanceLock: true,
+        identityLock: true,
+        consistencyPriority: "HIGH",
+
+        visualIdentityPrompt,
+
+        consistencyInstructions:
+          "Keep the same character identity in every scene. " +
+          "Maintain the same face shape, facial features, hairstyle, " +
+          "hair color, age, body appearance and clothing. " +
+          "Do not randomly redesign this character."
+      };
+    });
+}
+
+
+// --------------------------------------------
+// CHARACTER DETECTION
+// --------------------------------------------
+
+function findCharactersInScene(sceneText, characters, mode) {
+  if (!Array.isArray(characters) || characters.length === 0) {
+    return [];
+  }
+
+  if (mode === "character-first") {
+    return characters;
+  }
+
+  const text = cleanText(sceneText).toLowerCase();
+
+  const found = characters.filter(character => {
+    const name = cleanText(character.name);
+
+    if (!name) {
+      return false;
+    }
+
+    const pattern = new RegExp(
+      "(^|[^\\p{L}\\p{N}])" +
+      escapeRegex(name.toLowerCase()) +
+      "($|[^\\p{L}\\p{N}])",
+      "iu"
+    );
+
+    return pattern.test(text);
+  });
+
+  // If only one character exists, use that character
+  // even when the story does not repeat the name.
+  if (found.length === 0 && characters.length === 1) {
+    return characters;
+  }
+
+  return found;
+}
+
+
+// --------------------------------------------
+// LANGUAGE HELPERS
+// --------------------------------------------
+
+function getLanguageName(language) {
+  const value = cleanText(language).toLowerCase();
+
+  if (value === "hindi") return "Hindi";
+  if (value === "bhojpuri") return "Bhojpuri";
+  if (value === "english") return "English";
+
+  return "Hindi";
+}
+
+
+// --------------------------------------------
+// SCENE HELPERS
+// --------------------------------------------
+
+function getShotType(index) {
+  const shots = [
+    "Establishing Wide Shot",
+    "Medium Shot",
+    "Close-Up Shot",
+    "Over-the-Shoulder Shot",
+    "Tracking Shot",
+    "Emotional Close-Up",
+    "Wide Cinematic Shot",
+    "Low Angle Shot",
+    "Side Profile Shot",
+    "Final Cinematic Shot"
+  ];
+
+  return shots[index % shots.length];
+}
+
+
+function getCameraAngle(index) {
+  const angles = [
+    "Eye Level",
+    "Low Angle",
+    "High Angle",
+    "Close-Up",
+    "Wide Angle",
+    "Over-the-Shoulder"
+  ];
+
+  return angles[index % angles.length];
+}
+
+
+function getLighting(style, index) {
+  if (style === "3D Cartoon") {
+    const lighting = [
+      "Soft colorful lighting",
+      "Warm cartoon lighting",
+      "Bright cinematic lighting",
+      "Soft studio lighting"
+    ];
+
+    return lighting[index % lighting.length];
+  }
+
+  const lighting = [
+    "Natural cinematic lighting",
+    "Soft dramatic lighting",
+    "Warm golden hour lighting",
+    "Moody cinematic lighting",
+    "Low-key dramatic lighting",
+    "Realistic ambient lighting"
+  ];
+
+  return lighting[index % lighting.length];
+}
+
+
+function getEnvironment(style) {
+  if (style === "3D Cartoon") {
+    return "Detailed 3D animated environment";
+  }
+
+  return "Photorealistic cinematic environment";
+}
+
+
+function getExpression(sceneText) {
+  const text = cleanText(sceneText).toLowerCase();
+
+  if (/रो|दुख|आंसू|आँसू|sad|cry|tears|pain/.test(text)) {
+    return "Sad and emotional expression";
+  }
+
+  if (/हंस|खुश|मुस्कान|smile|happy|laugh/.test(text)) {
+    return "Happy and natural smile";
+  }
+
+  if (/गुस्सा|क्रोध|angry|anger/.test(text)) {
+    return "Angry facial expression";
+  }
+
+  if (/डर|भय|डरावना|fear|scared/.test(text)) {
+    return "Fearful expression";
+  }
+
+  return "Natural expressive face";
+}
+
+
+function getSceneAction(sceneText) {
+  if (!cleanText(sceneText)) {
+    return "Continue the visual storytelling naturally.";
+  }
+
+  return cleanText(sceneText);
+}
+
+
+// --------------------------------------------
+// VISUAL PROMPT GENERATOR
+// --------------------------------------------
+
+function createVisualPrompt(data) {
+  const characterDescriptions = data.characters.map(character => {
+    return character.visualIdentityPrompt;
+  });
+
+  const characterText = characterDescriptions.length
+    ? characterDescriptions.join(". ")
+    : "Use suitable characters according to the story.";
+
+  return [
+    data.style + " visual style.",
+    "Scene " + data.sceneNumber + ".",
+    "Story: " + data.storySegment,
+    "Characters: " + characterText,
+    "Action: " + data.sceneAction,
+    "Camera: " + data.cameraAngle,
+    "Shot: " + data.shotType,
+    "Lighting: " + data.lighting,
+    "Environment: " + data.environment,
+    "Expression: " + data.facialExpression,
+    "Language: " + data.language,
+    "Maintain the same character identity and appearance.",
+    "Maintain visual continuity between scenes.",
+    "High quality cinematic composition.",
+    "No random changes to character faces or clothes."
+  ].join(" ");
+}
+
+
+// --------------------------------------------
+// MAIN CINEMA SCENE PLANNER
+// --------------------------------------------
+
+function createScenePlan(
+  story,
+  durationMinutes = 1,
+  characters = [],
+  options = {}
+) {
+  const cleanStory = cleanText(story);
+
+  if (!cleanStory) {
+    throw new Error("Please enter your story before creating a scene plan.");
+  }
+
+  const duration = Number(durationMinutes);
+
+  if (!ALLOWED_DURATIONS.includes(duration)) {
+    throw new Error("Duration must be 1, 2, or 5 minutes.");
+  }
+
+  const settings = options && typeof options === "object"
+    ? options
+    : {};
+
+  const style = cleanText(
+    settings.style,
+    "Realistic Cinematic"
   );
-});
+
+  const language = getLanguageName(settings.language);
+
+  const modeValue = cleanText(
+    settings.mode,
+    "story-first"
+  ).toLowerCase();
+
+  const mode = modeValue === "character-first"
+    ? "character-first"
+    : "story-first";
+
+  const totalScenes = duration * 10;
+
+  const characterProfiles = createCharacterProfiles(characters);
+
+  const storyParts = splitStory(
+    cleanStory,
+    totalScenes
+  );
+
+  const scenes = [];
+
+  for (let index = 0; index < totalScenes; index++) {
+    const sceneNumber = index + 1;
+
+    const startTime = index * SCENE_DURATION;
+    const endTime = startTime + SCENE_DURATION;
+
+    const storySegment = storyParts[index] ||
+      "Continue the story naturally from the previous scene.";
+
+    const charactersInScene = findCharactersInScene(
+      storySegment,
+      characterProfiles,
+      mode
+    );
+
+    const characterIdsInScene = charactersInScene.map(
+      character => character.id
+    );
+
+    const characterAppearance = charactersInScene.map(
+      character => ({
+        id: character.id,
+        name: character.name,
+        age: character.age,
+        gender: character.gender,
+        face: character.face,
+        hair: character.hair,
+        clothes: character.clothes,
+        personality: character.personality,
+        appearanceLock: true,
+        visualIdentityPrompt: character.visualIdentityPrompt
+      })
+    );
+
+    const sceneAction = getSceneAction(storySegment);
+
+    const scene = {
+      sceneNumber,
+
+      title: "Scene " + sceneNumber,
+
+      duration: SCENE_DURATION,
+
+      startTime,
+      endTime,
+
+      shotType: getShotType(index),
+
+      storySegment,
+
+      description: storySegment,
+
+      dialogueLanguage: language,
+
+      dialogue: "",
+
+      narrationText: storySegment,
+
+      charactersInScene: charactersInScene.map(
+        character => character.name
+      ),
+
+      characterIdsInScene,
+
+      characterAppearance,
+
+      cameraAngle: getCameraAngle(index),
+
+      cameraDirection: "Natural cinematic camera movement",
+
+      lighting: getLighting(style, index),
+
+      environment: getEnvironment(style),
+
+      facialExpression: getExpression(storySegment),
+
+      sceneAction,
+
+      visualStyle: style,
+
+      visualPrompt: "",
+
+      maintainCharacterConsistency: true,
+
+      maintainVisualContinuity: true,
+
+      consistencyInstructions:
+        "Maintain the same character face, age, hairstyle, " +
+        "clothing and identity across all scenes. " +
+        "Keep scene-to-scene visual continuity."
+    };
+
+    scene.visualPrompt = createVisualPrompt({
+      sceneNumber,
+      storySegment,
+      characters: charactersInScene,
+      style,
+      language,
+      sceneAction,
+      cameraAngle: scene.cameraAngle,
+      shotType: scene.shotType,
+      lighting: scene.lighting,
+      environment: scene.environment,
+      facialExpression: scene.facialExpression
+    });
+
+    scenes.push(scene);
+  }
+
+  return {
+    project: PROJECT_NAME,
+
+    version: "5.2",
+
+    title: "Cinema AI Scene Plan",
+
+    durationMinutes: duration,
+
+    totalDurationSeconds: duration * 60,
+
+    sceneDurationSeconds: SCENE_DURATION,
+
+    totalScenes,
+
+    style,
+
+    language,
+
+    mode,
+
+    story: cleanStory,
+
+    characters: characterProfiles,
+
+    characterCount: characterProfiles.length,
+
+    scenes,
+
+    summary: {
+      totalScenes,
+      durationMinutes: duration,
+      characterCount: characterProfiles.length,
+      visualStyle: style,
+      dialogueLanguage: language,
+      planningMode: mode
+    },
+
+    generationType: "Rule-Based Scene Planning",
+
+    externalApiUsed: false,
+
+    creditsUsed: 0
+  };
+}
+
+
+// --------------------------------------------
+// EXPORT
+// --------------------------------------------
+
+module.exports = {
+  createScenePlan
+};
