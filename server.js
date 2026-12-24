@@ -7,13 +7,18 @@ const { createScenePlan } = require("./cinema");
 const MAX_BODY_SIZE = 20 * 1024 * 1024;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
+// SEND JSON RESPONSE
 function sendJson(res, status, data) {
+  if (res.writableEnded) return;
+
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8"
   });
+
   res.end(JSON.stringify(data));
 }
 
+// READ REQUEST BODY
 async function readBody(req) {
   let body = "";
   let size = 0;
@@ -22,30 +27,90 @@ async function readBody(req) {
     size += chunk.length;
 
     if (size > MAX_BODY_SIZE) {
-      throw new Error("Request is too large. Use a smaller image.");
+      const error = new Error(
+        "Request is too large. Use a smaller image."
+      );
+      error.statusCode = 413;
+      throw error;
     }
 
     body += chunk.toString("utf8");
   }
 
-  return JSON.parse(body);
+  if (!body.trim()) {
+    const error = new Error("Request body is empty");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  try {
+    return JSON.parse(body);
+  } catch {
+    const error = new Error("Invalid JSON request");
+    error.statusCode = 400;
+    throw error;
+  }
 }
 
+// READ MAGIC HOUR API RESPONSE
 async function readApiResponse(response) {
   const text = await response.text();
 
   try {
     return JSON.parse(text);
   } catch {
-    return { error: text || "Invalid API response" };
+    return {
+      error: text || "Invalid API response"
+    };
   }
 }
 
+// CHECK APP PASSWORD
+function checkAppPassword(req, res) {
+  if (!process.env.APP_ACCESS_PASSWORD) {
+    sendJson(res, 500, {
+      error: "App password is not configured"
+    });
+    return false;
+  }
+
+  if (
+    req.headers["x-app-password"] !==
+    process.env.APP_ACCESS_PASSWORD
+  ) {
+    sendJson(res, 401, {
+      error: "Wrong access password"
+    });
+    return false;
+  }
+
+  return true;
+}
+
+// CHECK MAGIC HOUR CONFIGURATION
+function checkMagicHourConfig(res) {
+  if (
+    !process.env.MAGIC_HOUR_API_KEY ||
+    !process.env.APP_ACCESS_PASSWORD
+  ) {
+    sendJson(res, 500, {
+      error: "Server secrets are not configured"
+    });
+    return false;
+  }
+
+  return true;
+}
+
+// MAIN SERVER
 const server = http.createServer(async (req, res) => {
   console.log("REQUEST URL:", req.url);
 
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader(
+    "Access-Control-Allow-Methods",
+    "GET, POST, OPTIONS"
+  );
   res.setHeader(
     "Access-Control-Allow-Headers",
     "Content-Type, x-app-password"
@@ -56,38 +121,53 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  const pathname = new URL(req.url, "http://localhost").pathname;
+  let pathname;
 
-  // CINEMA AI 4.0 - STORY SCENE PLANNER
-  if (pathname === "/api/cinema/plan" && req.method === "POST") {
+  try {
+    pathname = new URL(
+      req.url,
+      "http://localhost"
+    ).pathname;
+  } catch {
+    return sendJson(res, 400, {
+      error: "Invalid request URL"
+    });
+  }
+
+  // ==========================================
+  // CINEMA AI - STORY SCENE PLANNER
+  // No external AI API call or Magic Hour credits
+  // ==========================================
+
+  if (
+    pathname === "/api/cinema/plan" &&
+    req.method === "POST"
+  ) {
     try {
-      if (!process.env.APP_ACCESS_PASSWORD) {
-        return sendJson(res, 500, {
-          error: "App password is not configured"
-        });
-      }
-
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 401, {
-          error: "Wrong access password"
-        });
-      }
+      if (!checkAppPassword(req, res)) return;
 
       const data = await readBody(req);
 
+      if (
+        !data ||
+        typeof data !== "object" ||
+        Array.isArray(data)
+      ) {
+        return sendJson(res, 400, {
+          error: "Invalid Cinema project data"
+        });
+      }
+
       const plan = createScenePlan(
-  data.story,
-  Number(data.durationMinutes) || 1,
-  data.characters || [],
-  {
-    style: data.style,
-    language: data.language,
-    mode: data.cinemaMode
-  }
-);
+        data.story,
+        Number(data.durationMinutes) || 1,
+        data.characters || [],
+        {
+          style: data.style,
+          language: data.language,
+          mode: data.cinemaMode
+        }
+      );
 
       return sendJson(res, 200, {
         success: true,
@@ -95,18 +175,31 @@ const server = http.createServer(async (req, res) => {
       });
 
     } catch (error) {
-      return sendJson(res, 400, {
-        error: error.message || "Cinema planning failed"
-      });
+      console.error("CINEMA PLAN ERROR:", error);
+
+      return sendJson(
+        res,
+        error.statusCode || 400,
+        {
+          error: error.message || "Cinema planning failed"
+        }
+      );
     }
   }
 
+  // ==========================================
   // HOME PAGE
-  if (pathname === "/" && req.method === "GET") {
+  // ==========================================
+
+  if (
+    pathname === "/" &&
+    req.method === "GET"
+  ) {
     fs.readFile(
       path.join(__dirname, "public", "index.html"),
       (error, html) => {
         if (error) {
+          console.error("HOME PAGE ERROR:", error);
           res.writeHead(500);
           return res.end("Page could not be loaded.");
         }
@@ -122,26 +215,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // ==========================================
   // GENERATE VIDEO
-  if (pathname === "/api/generate" && req.method === "POST") {
-    try {
-      if (
-        !process.env.MAGIC_HOUR_API_KEY ||
-        !process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 500, {
-          error: "Server secrets are not configured"
-        });
-      }
+  // ==========================================
 
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 401, {
-          error: "Wrong access password"
-        });
-      }
+  if (
+    pathname === "/api/generate" &&
+    req.method === "POST"
+  ) {
+    try {
+      if (!checkMagicHourConfig(res)) return;
+      if (!checkAppPassword(req, res)) return;
 
       const data = await readBody(req);
       const mode = data.mode || "text";
@@ -174,7 +258,11 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      const ratio = ["9:16", "16:9", "1:1"].includes(data.ratio)
+      const ratio = [
+        "9:16",
+        "16:9",
+        "1:1"
+      ].includes(data.ratio)
         ? data.ratio
         : "9:16";
 
@@ -187,7 +275,8 @@ const server = http.createServer(async (req, res) => {
           {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
+              "Authorization":
+                `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
               "Content-Type": "application/json"
             },
             body: JSON.stringify({
@@ -227,8 +316,13 @@ const server = http.createServer(async (req, res) => {
         }
 
         const mimeType = match[1];
-        const extension = match[2] === "jpg" ? "jpeg" : match[2];
-        const imageBuffer = Buffer.from(match[3], "base64");
+        const extension =
+          match[2] === "jpg" ? "jpeg" : match[2];
+
+        const imageBuffer = Buffer.from(
+          match[3],
+          "base64"
+        );
 
         if (
           imageBuffer.length === 0 ||
@@ -245,19 +339,24 @@ const server = http.createServer(async (req, res) => {
           {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
+              "Authorization":
+                `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
               "Content-Type": "application/json"
             },
             body: JSON.stringify({
-              items: [{
-                type: "image",
-                extension: extension
-              }]
+              items: [
+                {
+                  type: "image",
+                  extension: extension
+                }
+              ]
             })
           }
         );
 
-        const uploadResult = await readApiResponse(uploadResponse);
+        const uploadResult = await readApiResponse(
+          uploadResponse
+        );
 
         if (
           !uploadResponse.ok ||
@@ -265,7 +364,8 @@ const server = http.createServer(async (req, res) => {
           !uploadResult.items[0]
         ) {
           return sendJson(res, 502, {
-            error: uploadResult.error?.message ||
+            error:
+              uploadResult.error?.message ||
               uploadResult.error ||
               "Image upload URL failed"
           });
@@ -273,20 +373,26 @@ const server = http.createServer(async (req, res) => {
 
         const fileInfo = uploadResult.items[0];
 
-        if (!fileInfo.upload_url || !fileInfo.file_path) {
+        if (
+          !fileInfo.upload_url ||
+          !fileInfo.file_path
+        ) {
           return sendJson(res, 502, {
             error: "Invalid upload information"
           });
         }
 
         // UPLOAD IMAGE
-        const putResponse = await fetch(fileInfo.upload_url, {
-          method: "PUT",
-          headers: {
-            "Content-Type": mimeType
-          },
-          body: imageBuffer
-        });
+        const putResponse = await fetch(
+          fileInfo.upload_url,
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": mimeType
+            },
+            body: imageBuffer
+          }
+        );
 
         if (!putResponse.ok) {
           return sendJson(res, 502, {
@@ -300,7 +406,8 @@ const server = http.createServer(async (req, res) => {
           {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
+              "Authorization":
+                `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
               "Content-Type": "application/json"
             },
             body: JSON.stringify({
@@ -322,40 +429,36 @@ const server = http.createServer(async (req, res) => {
 
       const result = await readApiResponse(response);
 
-      return sendJson(res, response.status, result);
+      return sendJson(
+        res,
+        response.status,
+        result
+      );
 
     } catch (error) {
       console.error("GENERATE ERROR:", error);
 
-      return sendJson(res, 500, {
-        error: error.message || "Video generation failed"
-      });
+      return sendJson(
+        res,
+        error.statusCode || 500,
+        {
+          error: error.message || "Video generation failed"
+        }
+      );
     }
   }
 
+  // ==========================================
   // VIDEO STATUS
+  // ==========================================
+
   if (
     pathname.startsWith("/api/status/") &&
     req.method === "GET"
   ) {
     try {
-      if (
-        !process.env.MAGIC_HOUR_API_KEY ||
-        !process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 500, {
-          error: "Server secrets are not configured"
-        });
-      }
-
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 401, {
-          error: "Wrong access password"
-        });
-      }
+      if (!checkMagicHourConfig(res)) return;
+      if (!checkAppPassword(req, res)) return;
 
       const id = pathname.split("/").pop();
 
@@ -370,13 +473,19 @@ const server = http.createServer(async (req, res) => {
         {
           method: "GET",
           headers: {
-            "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
+            "Authorization":
+              `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
           }
         }
       );
 
       const result = await readApiResponse(response);
-      return sendJson(res, response.status, result);
+
+      return sendJson(
+        res,
+        response.status,
+        result
+      );
 
     } catch (error) {
       console.error("STATUS ERROR:", error);
@@ -387,66 +496,56 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ==========================================
   // GET AVAILABLE VOICES
-  if (pathname === "/api/voices" && req.method === "GET") {
-    try {
-      if (
-        !process.env.MAGIC_HOUR_API_KEY ||
-        !process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 500, {
-          error: "Server secrets are not configured"
-        });
-      }
+  // ==========================================
 
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 401, {
-          error: "Wrong access password"
-        });
-      }
+  if (
+    pathname === "/api/voices" &&
+    req.method === "GET"
+  ) {
+    try {
+      if (!checkMagicHourConfig(res)) return;
+      if (!checkAppPassword(req, res)) return;
 
       const response = await fetch(
         "https://api.magichour.ai/v1/voices?limit=100",
         {
           headers: {
-            "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
+            "Authorization":
+              `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
           }
         }
       );
 
       const result = await readApiResponse(response);
-      return sendJson(res, response.status, result);
+
+      return sendJson(
+        res,
+        response.status,
+        result
+      );
 
     } catch (error) {
+      console.error("VOICES ERROR:", error);
+
       return sendJson(res, 500, {
         error: error.message || "Could not load voices"
       });
     }
   }
 
+  // ==========================================
   // AI VOICE GENERATOR
-  if (pathname === "/api/voice-generate" && req.method === "POST") {
-    try {
-      if (
-        !process.env.MAGIC_HOUR_API_KEY ||
-        !process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 500, {
-          error: "Server secrets are not configured"
-        });
-      }
+  // ==========================================
 
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 401, {
-          error: "Wrong access password"
-        });
-      }
+  if (
+    pathname === "/api/voice-generate" &&
+    req.method === "POST"
+  ) {
+    try {
+      if (!checkMagicHourConfig(res)) return;
+      if (!checkAppPassword(req, res)) return;
 
       const data = await readBody(req);
 
@@ -474,7 +573,8 @@ const server = http.createServer(async (req, res) => {
         {
           method: "POST",
           headers: {
-            "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
+            "Authorization":
+              `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
@@ -488,40 +588,37 @@ const server = http.createServer(async (req, res) => {
       );
 
       const result = await readApiResponse(response);
-      return sendJson(res, response.status, result);
+
+      return sendJson(
+        res,
+        response.status,
+        result
+      );
 
     } catch (error) {
       console.error("VOICE GENERATE ERROR:", error);
 
-      return sendJson(res, 500, {
-        error: error.message || "Voice generation failed"
-      });
+      return sendJson(
+        res,
+        error.statusCode || 500,
+        {
+          error: error.message || "Voice generation failed"
+        }
+      );
     }
   }
 
+  // ==========================================
   // VOICE STATUS
+  // ==========================================
+
   if (
     pathname.startsWith("/api/voice-status/") &&
     req.method === "GET"
   ) {
     try {
-      if (
-        !process.env.MAGIC_HOUR_API_KEY ||
-        !process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 500, {
-          error: "Server secrets are not configured"
-        });
-      }
-
-      if (
-        req.headers["x-app-password"] !==
-        process.env.APP_ACCESS_PASSWORD
-      ) {
-        return sendJson(res, 401, {
-          error: "Wrong access password"
-        });
-      }
+      if (!checkMagicHourConfig(res)) return;
+      if (!checkAppPassword(req, res)) return;
 
       const id = pathname.split("/").pop();
 
@@ -536,13 +633,19 @@ const server = http.createServer(async (req, res) => {
         {
           method: "GET",
           headers: {
-            "Authorization": `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
+            "Authorization":
+              `Bearer ${process.env.MAGIC_HOUR_API_KEY}`
           }
         }
       );
 
       const result = await readApiResponse(response);
-      return sendJson(res, response.status, result);
+
+      return sendJson(
+        res,
+        response.status,
+        result
+      );
 
     } catch (error) {
       console.error("VOICE STATUS ERROR:", error);
@@ -553,14 +656,23 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ==========================================
   // NOT FOUND
+  // ==========================================
+
   return sendJson(res, 404, {
     error: "Not found"
   });
 });
 
+// ==========================================
+// START SERVER
+// ==========================================
+
 const PORT = process.env.PORT || 3000;
 
 server.listen(PORT, () => {
-  console.log(`AJAY AI STUDIO running on port ${PORT}`);
+  console.log(
+    `AJAY AI STUDIO running on port ${PORT}`
+  );
 });
