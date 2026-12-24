@@ -1358,8 +1358,9 @@ function renderCinemaPlan(plan){
   const summary = document.createElement("div");
   summary.className = "result-summary";
 
+  const returnedMode = plan.cinemaMode || plan.mode || "story-first";
   const modeName =
-    plan.cinemaMode === "character"
+    returnedMode === "character" || returnedMode === "character-first"
     ? "Character First"
     : "Story First";
 
@@ -1370,8 +1371,8 @@ function renderCinemaPlan(plan){
     " | Total Scenes: " + plan.totalScenes +
     " | Characters: " +
     (Array.isArray(plan.characters) ? plan.characters.length : 0) +
-    " | Style: " + (plan.movieStyle || "Not specified") +
-    " | Language: " + (plan.dialogueLanguage || "Not specified");
+    " | Style: " + (plan.movieStyle || plan.style || "Not specified") +
+    " | Language: " + (plan.dialogueLanguage || plan.language || "Not specified");
 
   result.appendChild(summary);
 
@@ -1408,11 +1409,11 @@ function renderCinemaPlan(plan){
     meta.className = "scene-meta";
 
     meta.textContent =
-      formatSceneTime(scene.startTimeSeconds) +
+      formatSceneTime(scene.startTimeSeconds ?? scene.startTime) +
       " - " +
-      formatSceneTime(scene.endTimeSeconds) +
+      formatSceneTime(scene.endTimeSeconds ?? scene.endTime) +
       " | " +
-      (scene.durationSeconds || 6) +
+      (scene.durationSeconds || scene.duration || 6) +
       " Seconds | " +
       (scene.shotType || "Scene");
 
@@ -1421,7 +1422,7 @@ function renderCinemaPlan(plan){
     addSceneField(
       card,
       "📖 Story Moment",
-      scene.storySegment || scene.description
+      scene.storySegment || scene.description || scene.narrationText
     );
 
     addSceneField(
@@ -1598,9 +1599,13 @@ async function generateCinemaPlan(){
         story:story,
         durationMinutes:duration,
         characters:cinemaCharacters,
-        style:style,
+        style:style === "3d"
+          ? "3D Cartoon"
+          : "Realistic Cinematic",
         language:language,
-        cinemaMode:cinemaMode
+        cinemaMode:cinemaMode === "character"
+          ? "character-first"
+          : "story-first"
 
       })
 
