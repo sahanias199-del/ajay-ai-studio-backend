@@ -42,7 +42,7 @@ background:#090d17;border:1px solid #343b50;
 border-radius:12px;padding:15px;margin-top:14px
 }
 .character-card h3{margin:0 0 8px}
-.character-card p{font-size:13px;color:#b7bbca;margin:5px 0}
+.character-card p{font-size:13px;color:#b7bbca;margin:5px 0;overflow-wrap:anywhere}
 .character-card button{margin-top:10px;padding:10px}
 .note{font-size:12px;color:#999;margin-top:12px;line-height:1.6}
 .status{margin-top:15px;color:#c5baff;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -61,6 +61,74 @@ max-height:650px;overflow:auto
 }
 .hidden{display:none!important}
 footer{text-align:center;color:#777;padding:25px;font-size:13px}
+
+/* CINEMA AI SCENE CARDS */
+
+.scene-card{
+background:#090d17;
+border:1px solid #45405f;
+border-radius:13px;
+padding:16px;
+margin-top:16px;
+overflow-wrap:anywhere
+}
+.scene-card h3{margin:0 0 10px}
+.scene-meta{
+font-size:12px;
+color:#a99aff;
+line-height:1.7;
+margin-bottom:12px
+}
+.scene-field{
+margin-top:12px;
+padding-top:10px;
+border-top:1px solid #292e40
+}
+.scene-field strong{
+display:block;
+color:#bfb4ff;
+font-size:13px;
+margin-bottom:6px
+}
+.scene-field p{
+color:#d0d2df;
+font-size:13px;
+line-height:1.6;
+margin:0;
+white-space:pre-wrap
+}
+.scene-prompt{
+margin-top:12px;
+background:#141824;
+border:1px solid #343b50;
+border-radius:9px;
+padding:12px
+}
+.scene-prompt summary{
+color:#bfb4ff;
+cursor:pointer;
+font-weight:bold;
+font-size:14px
+}
+.scene-prompt pre{
+max-height:400px;
+margin-top:10px
+}
+.result-summary{
+background:#090d17;
+border:1px solid #343b50;
+border-radius:10px;
+padding:14px;
+margin-top:15px;
+line-height:1.7;
+font-size:13px
+}
+.saved-label{
+color:#8ed6a5;
+font-size:12px;
+margin-top:8px
+}
+
 @media(max-width:550px){
 .grid,.mode-buttons{grid-template-columns:1fr}
 h1{font-size:25px}
@@ -185,14 +253,18 @@ Download Audio
 </a>
 </div>
 
-<!-- CINEMA AI 5.0 -->
+<!-- CINEMA AI 5.1 -->
 
 <div class="panel">
 
-<h2>🎬 AJAY AI STUDIO - CINEMA AI 5.0</h2>
+<h2>🎬 AJAY AI STUDIO - CINEMA AI 5.1</h2>
 
 <p class="note">
 Create your movie story, manage multiple characters and prepare cinematic scene plans.
+</p>
+
+<p class="saved-label" id="cinemaSavedStatus">
+Cinema project storage is ready.
 </p>
 
 <h3>Step 1: Choose Your Working Mode</h3>
@@ -314,7 +386,7 @@ Cancel Editing
 </div>
 
 <p class="note">
-Character Appearance Lock is included in the Cinema AI scene plan.
+Character Appearance Lock is included in the Cinema AI scene plan. It provides prompt instructions, not guaranteed identical faces in generated videos.
 </p>
 
 <hr>
@@ -342,875 +414,1246 @@ The planner creates 10 scenes per minute, with camera angles, lighting, visual p
 
 const $ = id => document.getElementById(id);
 
+// ==================================
 // VIDEO MODE
+// ==================================
 
 $("mode").addEventListener("change",()=>{
-$("imageUploadBox").hidden =
-$("mode").value !== "image";
+  $("imageUploadBox").hidden =
+    $("mode").value !== "image";
 });
 
+// ==================================
 // VOICE LIBRARY
+// ==================================
 
 async function loadVoices(){
 
-const password = $("voicePassword").value ||
-$("password").value;
+  const password = $("voicePassword").value ||
+    $("password").value;
 
-const select = $("voiceSelect");
+  const select = $("voiceSelect");
 
-if(!password){
-$("voiceStatus").textContent =
-"Please enter your app access password.";
-return;
+  if(!password){
+    $("voiceStatus").textContent =
+      "Please enter your app access password.";
+    return;
+  }
+
+  $("voiceStatus").textContent = "Loading available voices...";
+
+  try{
+
+    const response = await fetch("/api/voices",{
+      headers:{"x-app-password":password}
+    });
+
+    const data = await response.json();
+
+    if(!response.ok){
+      throw new Error(data.error || "Voice list failed");
+    }
+
+    const voices = data.voices || data.items || [];
+
+    if(!voices.length){
+      throw new Error("No voices found.");
+    }
+
+    select.innerHTML =
+      '<option value="">Choose a voice</option>';
+
+    voices.forEach(voice=>{
+
+      if(!voice.id || !voice.name) return;
+
+      const option = document.createElement("option");
+      option.value = voice.id;
+      option.textContent = voice.name;
+      option.dataset.preview = voice.preview_url || "";
+
+      select.appendChild(option);
+
+    });
+
+    if(select.options.length <= 1){
+      throw new Error("No usable voices returned.");
+    }
+
+    $("voiceStatus").textContent =
+      "Voice library loaded successfully!";
+
+  }catch(error){
+
+    select.innerHTML =
+      '<option value="">Could not load voices</option>';
+
+    $("voiceStatus").textContent =
+      "Error: " + error.message;
+
+  }
+
 }
 
-$("voiceStatus").textContent = "Loading available voices...";
-
-try{
-
-const response = await fetch("/api/voices",{
-headers:{"x-app-password":password}
-});
-
-const data = await response.json();
-
-if(!response.ok){
-throw new Error(data.error || "Voice list failed");
-}
-
-const voices = data.voices || data.items || [];
-
-if(!voices.length){
-throw new Error("No voices found.");
-}
-
-select.innerHTML =
-'<option value="">Choose a voice</option>';
-
-voices.forEach(voice=>{
-
-if(!voice.id || !voice.name) return;
-
-const option = document.createElement("option");
-option.value = voice.id;
-option.textContent = voice.name;
-option.dataset.preview = voice.preview_url || "";
-
-select.appendChild(option);
-
-});
-
-if(select.options.length <= 1){
-throw new Error("No usable voices returned.");
-}
-
-$("voiceStatus").textContent =
-"Voice library loaded successfully!";
-
-}catch(error){
-
-select.innerHTML =
-'<option value="">Could not load voices</option>';
-
-$("voiceStatus").textContent =
-"Error: " + error.message;
-
-}
-
-}
-
+// ==================================
 // VOICE PREVIEW
+// ==================================
 
 $("voiceSelect").addEventListener("change",()=>{
 
-const option = $("voiceSelect").selectedOptions[0];
-const url = option?.dataset.preview || "";
+  const option = $("voiceSelect").selectedOptions[0];
+  const url = option?.dataset.preview || "";
 
-$("voicePreviewBox").innerHTML = "";
+  $("voicePreviewBox").innerHTML = "";
 
-if(url){
+  if(url){
 
-const audio = document.createElement("audio");
-audio.controls = true;
-audio.src = url;
-audio.style.width = "100%";
-audio.style.marginTop = "12px";
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.src = url;
+    audio.style.width = "100%";
+    audio.style.marginTop = "12px";
 
-$("voicePreviewBox").appendChild(audio);
+    $("voicePreviewBox").appendChild(audio);
 
-}
+  }
 
 });
 
+// ==================================
 // GENERATE VOICE
+// ==================================
 
 async function generateVoice(){
 
-const text = $("voiceText").value.trim();
-const voiceName = $("voiceSelect").value;
-const password = $("voicePassword").value ||
-$("password").value;
+  const text = $("voiceText").value.trim();
+  const voiceName = $("voiceSelect").value;
+  const password = $("voicePassword").value ||
+    $("password").value;
 
-const button = $("generateVoice");
-const status = $("voiceStatus");
-const audio = $("audioPreview");
-const download = $("audioDownload");
+  const button = $("generateVoice");
+  const status = $("voiceStatus");
+  const audio = $("audioPreview");
+  const download = $("audioDownload");
 
-if(!text){
-status.textContent = "Please write your script.";
-return;
+  if(!text){
+    status.textContent = "Please write your script.";
+    return;
+  }
+
+  if(!voiceName){
+    status.textContent = "Please select an AI voice.";
+    return;
+  }
+
+  if(!password){
+    status.textContent = "Please enter your app password.";
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Generating Voice...";
+  audio.hidden = true;
+  download.hidden = true;
+
+  try{
+
+    const response = await fetch("/api/voice-generate",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "x-app-password":password
+      },
+      body:JSON.stringify({
+        text:text,
+        voiceName:voiceName
+      })
+    });
+
+    const result = await response.json();
+
+    if(!response.ok){
+      throw new Error(
+        typeof result.error === "string"
+        ? result.error
+        : JSON.stringify(result.error || result)
+      );
+    }
+
+    if(!result.id){
+      throw new Error("Audio project ID was not received.");
+    }
+
+    localStorage.setItem("ajayLastAudioId",result.id);
+
+    status.textContent = "Preparing audio...";
+
+    for(let i=0;i<60;i++){
+
+      await new Promise(resolve=>setTimeout(resolve,5000));
+
+      const check = await fetch(
+        "/api/voice-status/"+encodeURIComponent(result.id),
+        {headers:{"x-app-password":password}}
+      );
+
+      const data = await check.json();
+
+      if(!check.ok){
+        throw new Error(data.error || "Audio status failed");
+      }
+
+      status.textContent =
+        "Audio status: " + (data.status || "processing");
+
+      const audioUrl =
+        data.audio_url ||
+        data.audio_file_url ||
+        data.download_url ||
+        data.download?.url ||
+        data.downloads?.[0]?.url ||
+        data.audio?.url ||
+        data.output_url;
+
+      if(data.status === "complete"){
+
+        if(!audioUrl){
+          throw new Error("Audio download URL not found.");
+        }
+
+        audio.src = audioUrl;
+        audio.hidden = false;
+
+        download.href = audioUrl;
+        download.target = "_blank";
+        download.rel = "noopener";
+        download.hidden = false;
+
+        status.textContent = "Your voice is ready!";
+        return;
+
+      }
+
+      if(data.status === "error" ||
+         data.status === "canceled"){
+        throw new Error("Voice generation failed.");
+      }
+
+    }
+
+    status.textContent =
+      "Audio is still processing. Please check later.";
+
+  }catch(error){
+
+    status.textContent = "Error: " + error.message;
+
+  }finally{
+
+    button.disabled = false;
+    button.textContent = "Generate Voice";
+
+  }
+
 }
 
-if(!voiceName){
-status.textContent = "Please select an AI voice.";
-return;
-}
-
-if(!password){
-status.textContent = "Please enter your app password.";
-return;
-}
-
-button.disabled = true;
-button.textContent = "Generating Voice...";
-audio.hidden = true;
-download.hidden = true;
-
-try{
-
-const response = await fetch("/api/voice-generate",{
-method:"POST",
-headers:{
-"Content-Type":"application/json",
-"x-app-password":password
-},
-body:JSON.stringify({
-text:text,
-voiceName:voiceName
-})
-});
-
-const result = await response.json();
-
-if(!response.ok){
-throw new Error(
-typeof result.error === "string"
-? result.error
-: JSON.stringify(result.error || result)
-);
-}
-
-if(!result.id){
-throw new Error("Audio project ID was not received.");
-}
-
-localStorage.setItem("ajayLastAudioId",result.id);
-
-status.textContent = "Preparing audio...";
-
-for(let i=0;i<60;i++){
-
-await new Promise(resolve=>setTimeout(resolve,5000));
-
-const check = await fetch(
-"/api/voice-status/"+encodeURIComponent(result.id),
-{headers:{"x-app-password":password}}
-);
-
-const data = await check.json();
-
-if(!check.ok){
-throw new Error(data.error || "Audio status failed");
-}
-
-status.textContent =
-"Audio status: " + (data.status || "processing");
-
-const audioUrl =
-data.audio_url ||
-data.audio_file_url ||
-data.download_url ||
-data.download?.url ||
-data.downloads?.[0]?.url ||
-data.audio?.url ||
-data.output_url;
-
-if(data.status === "complete"){
-
-if(!audioUrl){
-throw new Error("Audio download URL not found.");
-}
-
-audio.src = audioUrl;
-audio.hidden = false;
-
-download.href = audioUrl;
-download.target = "_blank";
-download.rel = "noopener";
-download.hidden = false;
-
-status.textContent = "Your voice is ready!";
-return;
-
-}
-
-if(data.status === "error" ||
-data.status === "canceled"){
-throw new Error("Voice generation failed.");
-}
-
-}
-
-status.textContent =
-"Audio is still processing. Please check later.";
-
-}catch(error){
-
-status.textContent = "Error: " + error.message;
-
-}finally{
-
-button.disabled = false;
-button.textContent = "Generate Voice";
-
-}
-
-}
-
+// ==================================
 // GENERATE VIDEO
+// ==================================
 
 async function generateVideo(){
 
-const prompt = $("prompt").value.trim();
-const password = $("password").value;
-const status = $("videoStatus");
-const button = $("generate");
-const preview = $("preview");
-const download = $("videoDownload");
-const mode = $("mode").value;
-const imageFile = $("imageFile").files[0];
+  const prompt = $("prompt").value.trim();
+  const password = $("password").value;
+  const status = $("videoStatus");
+  const button = $("generate");
+  const preview = $("preview");
+  const download = $("videoDownload");
+  const mode = $("mode").value;
+  const imageFile = $("imageFile").files[0];
 
-if(!prompt){
-status.textContent = "Please enter a video prompt.";
-return;
+  if(!prompt){
+    status.textContent = "Please enter a video prompt.";
+    return;
+  }
+
+  if(!password){
+    status.textContent = "Please enter your app password.";
+    return;
+  }
+
+  let imageData = null;
+
+  if(mode === "image"){
+
+    if(!imageFile){
+      status.textContent = "Please upload an image.";
+      return;
+    }
+
+    if(imageFile.size > 10*1024*1024){
+      status.textContent = "Image must be smaller than 10 MB.";
+      return;
+    }
+
+    try{
+
+      imageData = await new Promise((resolve,reject)=>{
+
+        const reader = new FileReader();
+
+        reader.onload = ()=>resolve(reader.result);
+        reader.onerror = ()=>reject(new Error("Image read failed"));
+
+        reader.readAsDataURL(imageFile);
+
+      });
+
+    }catch(error){
+
+      status.textContent = error.message;
+      return;
+
+    }
+
+  }
+
+  button.disabled = true;
+  button.textContent = "Generating...";
+  preview.hidden = true;
+  download.hidden = true;
+  status.textContent = "Sending video request...";
+
+  try{
+
+    const response = await fetch("/api/generate",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "x-app-password":password
+      },
+      body:JSON.stringify({
+        mode:mode,
+        imageData:imageData,
+        prompt:prompt,
+        duration:$("duration").value,
+        ratio:$("ratio").value
+      })
+    });
+
+    const result = await response.json();
+
+    if(!response.ok){
+      throw new Error(
+        typeof result.error === "string"
+        ? result.error
+        : JSON.stringify(result.error || result)
+      );
+    }
+
+    if(!result.id){
+      throw new Error("Project ID was not received.");
+    }
+
+    localStorage.setItem("ajayLastProjectId",result.id);
+
+    status.textContent = "Video is being prepared...";
+
+    for(let i=0;i<60;i++){
+
+      await new Promise(resolve=>setTimeout(resolve,5000));
+
+      const check = await fetch(
+        "/api/status/"+encodeURIComponent(result.id),
+        {headers:{"x-app-password":password}}
+      );
+
+      const data = await check.json();
+
+      if(!check.ok){
+        throw new Error(data.error || "Status check failed");
+      }
+
+      status.textContent = "Video status: "+data.status;
+
+      if(data.status === "complete"){
+
+        const url =
+          data.downloads?.[0]?.url ||
+          data.download?.url;
+
+        if(!url){
+          throw new Error("Video download link not found.");
+        }
+
+        preview.src = url;
+        preview.hidden = false;
+
+        download.href = url;
+        download.target = "_blank";
+        download.rel = "noopener";
+        download.hidden = false;
+
+        status.textContent = "Your video is ready!";
+        return;
+
+      }
+
+      if(data.status === "error" ||
+         data.status === "canceled"){
+        throw new Error("Video generation failed.");
+      }
+
+    }
+
+    status.textContent =
+      "Video is still processing. Try recovery later.";
+
+  }catch(error){
+
+    status.textContent = "Error: "+error.message;
+
+  }finally{
+
+    button.disabled = false;
+    button.textContent = "Generate Video";
+
+  }
+
 }
 
-if(!password){
-status.textContent = "Please enter your app password.";
-return;
-}
-
-let imageData = null;
-
-if(mode === "image"){
-
-if(!imageFile){
-status.textContent = "Please upload an image.";
-return;
-}
-
-if(imageFile.size > 10*1024*1024){
-status.textContent = "Image must be smaller than 10 MB.";
-return;
-}
-
-try{
-
-imageData = await new Promise((resolve,reject)=>{
-
-const reader = new FileReader();
-
-reader.onload = ()=>resolve(reader.result);
-reader.onerror = ()=>reject(new Error("Image read failed"));
-
-reader.readAsDataURL(imageFile);
-
-});
-
-}catch(error){
-
-status.textContent = error.message;
-return;
-
-}
-
-}
-
-button.disabled = true;
-button.textContent = "Generating...";
-preview.hidden = true;
-download.hidden = true;
-status.textContent = "Sending video request...";
-
-try{
-
-const response = await fetch("/api/generate",{
-method:"POST",
-headers:{
-"Content-Type":"application/json",
-"x-app-password":password
-},
-body:JSON.stringify({
-mode:mode,
-imageData:imageData,
-prompt:prompt,
-duration:$("duration").value,
-ratio:$("ratio").value
-})
-});
-
-const result = await response.json();
-
-if(!response.ok){
-throw new Error(
-typeof result.error === "string"
-? result.error
-: JSON.stringify(result.error || result)
-);
-}
-
-if(!result.id){
-throw new Error("Project ID was not received.");
-}
-
-localStorage.setItem("ajayLastProjectId",result.id);
-
-status.textContent = "Video is being prepared...";
-
-for(let i=0;i<60;i++){
-
-await new Promise(resolve=>setTimeout(resolve,5000));
-
-const check = await fetch(
-"/api/status/"+encodeURIComponent(result.id),
-{headers:{"x-app-password":password}}
-);
-
-const data = await check.json();
-
-if(!check.ok){
-throw new Error(data.error || "Status check failed");
-}
-
-status.textContent = "Video status: "+data.status;
-
-if(data.status === "complete"){
-
-const url =
-data.downloads?.[0]?.url ||
-data.download?.url;
-
-if(!url){
-throw new Error("Video download link not found.");
-}
-
-preview.src = url;
-preview.hidden = false;
-
-download.href = url;
-download.target = "_blank";
-download.rel = "noopener";
-download.hidden = false;
-
-status.textContent = "Your video is ready!";
-return;
-
-}
-
-if(data.status === "error" ||
-data.status === "canceled"){
-throw new Error("Video generation failed.");
-}
-
-}
-
-status.textContent =
-"Video is still processing. Try recovery later.";
-
-}catch(error){
-
-status.textContent = "Error: "+error.message;
-
-}finally{
-
-button.disabled = false;
-button.textContent = "Generate Video";
-
-}
-
-}
-
+// ==================================
 // RECOVER PREVIOUS VIDEO
+// ==================================
 
 async function recoverVideo(){
 
-const id = localStorage.getItem("ajayLastProjectId");
-const password = $("password").value;
-const status = $("videoStatus");
-const preview = $("preview");
-const download = $("videoDownload");
+  const id = localStorage.getItem("ajayLastProjectId");
+  const password = $("password").value;
+  const status = $("videoStatus");
+  const preview = $("preview");
+  const download = $("videoDownload");
 
-if(!id){
-status.textContent = "No previous video found.";
-return;
+  if(!id){
+    status.textContent = "No previous video found.";
+    return;
+  }
+
+  if(!password){
+    status.textContent = "Please enter your app password.";
+    return;
+  }
+
+  status.textContent = "Checking previous video...";
+
+  try{
+
+    const response = await fetch(
+      "/api/status/"+encodeURIComponent(id),
+      {headers:{"x-app-password":password}}
+    );
+
+    const data = await response.json();
+
+    if(!response.ok){
+      throw new Error(data.error || "Status check failed");
+    }
+
+    const url =
+      data.downloads?.[0]?.url ||
+      data.download?.url;
+
+    if(data.status === "complete" && url){
+
+      preview.src = url;
+      preview.hidden = false;
+
+      download.href = url;
+      download.hidden = false;
+
+      status.textContent = "Your previous video is ready!";
+
+    }else{
+
+      status.textContent = "Video status: "+data.status;
+
+    }
+
+  }catch(error){
+
+    status.textContent = "Error: "+error.message;
+
+  }
+
 }
 
-if(!password){
-status.textContent = "Please enter your app password.";
-return;
-}
+// ============================================
+// CINEMA AI 5.1 - CHARACTER & PROJECT STORAGE
+// ============================================
 
-status.textContent = "Checking previous video...";
-
-try{
-
-const response = await fetch(
-"/api/status/"+encodeURIComponent(id),
-{headers:{"x-app-password":password}}
-);
-
-const data = await response.json();
-
-if(!response.ok){
-throw new Error(data.error || "Status check failed");
-}
-
-const url =
-data.downloads?.[0]?.url ||
-data.download?.url;
-
-if(data.status === "complete" && url){
-
-preview.src = url;
-preview.hidden = false;
-
-download.href = url;
-download.hidden = false;
-
-status.textContent = "Your previous video is ready!";
-
-}else{
-
-status.textContent = "Video status: "+data.status;
-
-}
-
-}catch(error){
-
-status.textContent = "Error: "+error.message;
-
-}
-
-}
-
-// ==================================
-// CINEMA AI 4.0 CHARACTER MANAGEMENT
-// ==================================
+const CINEMA_STORAGE_KEY = "ajayCinemaProject_v1";
 
 let cinemaMode = "story";
 let cinemaCharacters = [];
 let editingCharacterIndex = -1;
 
+// SAVE CINEMA PROJECT
+
+function saveCinemaProject(){
+
+  const project = {
+    version:1,
+    story:$("cinemaStory").value,
+    duration:$("cinemaDuration").value,
+    style:$("cinemaStyle").value,
+    language:$("cinemaLanguage").value,
+    mode:cinemaMode,
+    characters:cinemaCharacters
+  };
+
+  try{
+
+    localStorage.setItem(
+      CINEMA_STORAGE_KEY,
+      JSON.stringify(project)
+    );
+
+    $("cinemaSavedStatus").textContent =
+      "✓ Cinema project automatically saved on this device.";
+
+    return true;
+
+  }catch(error){
+
+    console.error("Cinema save error:",error);
+
+    $("cinemaSavedStatus").textContent =
+      "Warning: Could not save project. Device storage may be full.";
+
+    return false;
+
+  }
+
+}
+
+// LOAD CINEMA PROJECT
+
+function loadCinemaProject(){
+
+  try{
+
+    const saved = localStorage.getItem(CINEMA_STORAGE_KEY);
+
+    if(!saved) return;
+
+    const project = JSON.parse(saved);
+
+    if(!project || typeof project !== "object") return;
+
+    if(typeof project.story === "string"){
+      $("cinemaStory").value = project.story;
+    }
+
+    if(["1","2","5"].includes(String(project.duration))){
+      $("cinemaDuration").value = String(project.duration);
+    }
+
+    if(["3d","realistic"].includes(project.style)){
+      $("cinemaStyle").value = project.style;
+    }
+
+    if(["hindi","english","bhojpuri"].includes(project.language)){
+      $("cinemaLanguage").value = project.language;
+    }
+
+    if(["story","character"].includes(project.mode)){
+      cinemaMode = project.mode;
+    }
+
+    if(Array.isArray(project.characters)){
+
+      cinemaCharacters = project.characters
+        .filter(character =>
+          character &&
+          typeof character.name === "string" &&
+          character.name.trim()
+        )
+        .slice(0,30)
+        .map(character=>({
+
+          name:String(character.name || "").trim(),
+          age:String(character.age || ""),
+          gender:String(character.gender || ""),
+          face:String(character.face || ""),
+          hair:String(character.hair || ""),
+          clothes:String(character.clothes || ""),
+          personality:String(character.personality || "")
+
+        }));
+
+    }
+
+    $("cinemaSavedStatus").textContent =
+      "✓ Previous Cinema project restored successfully.";
+
+  }catch(error){
+
+    console.error("Cinema load error:",error);
+
+    $("cinemaSavedStatus").textContent =
+      "Saved project could not be read. You can create a new project.";
+
+    cinemaCharacters = [];
+
+  }
+
+}
+
+// AUTO-SAVE STORY AND SETTINGS
+
+function setupCinemaAutoSave(){
+
+  $("cinemaStory").addEventListener(
+    "input",
+    saveCinemaProject
+  );
+
+  $("cinemaDuration").addEventListener(
+    "change",
+    saveCinemaProject
+  );
+
+  $("cinemaStyle").addEventListener(
+    "change",
+    saveCinemaProject
+  );
+
+  $("cinemaLanguage").addEventListener(
+    "change",
+    saveCinemaProject
+  );
+
+}
+
 // CHANGE WORKING MODE
 
 function setCinemaMode(mode){
 
-cinemaMode = mode;
+  if(!["story","character"].includes(mode)) return;
 
-$("storyModeBtn").classList.toggle(
-"active",mode === "story"
-);
+  cinemaMode = mode;
 
-$("characterModeBtn").classList.toggle(
-"active",mode === "character"
-);
+  $("storyModeBtn").classList.toggle(
+    "active",mode === "story"
+  );
 
-if(mode === "story"){
+  $("characterModeBtn").classList.toggle(
+    "active",mode === "character"
+  );
 
-$("modeDescription").textContent =
-"Story First: Write your story first, then create all movie characters.";
+  if(mode === "story"){
 
-}else{
+    $("modeDescription").textContent =
+      "Story First: Write your story first, then create all movie characters.";
 
-$("modeDescription").textContent =
-"Character First: Create your movie characters first, then write the story.";
+  }else{
+
+    $("modeDescription").textContent =
+      "Character First: Create your movie characters first, then write the story.";
+
+  }
+
+  saveCinemaProject();
 
 }
 
-}
-
+// ==================================
 // SAVE OR UPDATE CHARACTER
+// ==================================
 
 function saveCharacter(){
 
-const character = {
+  const character = {
 
-name:$("charName").value.trim(),
-age:$("charAge").value.trim(),
-gender:$("charGender").value,
-face:$("charFace").value.trim(),
-hair:$("charHair").value.trim(),
-clothes:$("charClothes").value.trim(),
-personality:$("charPersonality").value.trim()
+    name:$("charName").value.trim(),
+    age:$("charAge").value.trim(),
+    gender:$("charGender").value,
+    face:$("charFace").value.trim(),
+    hair:$("charHair").value.trim(),
+    clothes:$("charClothes").value.trim(),
+    personality:$("charPersonality").value.trim()
 
-};
+  };
 
-if(!character.name){
+  if(!character.name){
 
-alert("Please enter a character name.");
-return;
+    alert("Please enter a character name.");
+    return;
+
+  }
+
+  if(
+    editingCharacterIndex < 0 &&
+    cinemaCharacters.length >= 30
+  ){
+
+    alert("Maximum 30 characters are allowed.");
+    return;
+
+  }
+
+  const duplicate = cinemaCharacters.some(
+    (c,index) =>
+      c.name.toLowerCase() === character.name.toLowerCase() &&
+      index !== editingCharacterIndex
+  );
+
+  if(duplicate){
+
+    alert("A character with this name already exists.");
+    return;
+
+  }
+
+  if(editingCharacterIndex >= 0){
+
+    cinemaCharacters[editingCharacterIndex] = character;
+
+  }else{
+
+    cinemaCharacters.push(character);
+
+  }
+
+  saveCinemaProject();
+
+  cancelCharacterEdit();
+  renderCharacters();
 
 }
 
-const duplicate = cinemaCharacters.some(
-(c,index) =>
-c.name.toLowerCase() === character.name.toLowerCase() &&
-index !== editingCharacterIndex
-);
-
-if(duplicate){
-
-alert("A character with this name already exists.");
-return;
-
-}
-
-if(editingCharacterIndex >= 0){
-
-cinemaCharacters[editingCharacterIndex] = character;
-
-}else{
-
-cinemaCharacters.push(character);
-
-}
-
-cancelCharacterEdit();
-renderCharacters();
-
-}
-
+// ==================================
 // CLEAR CHARACTER FORM
+// ==================================
 
 function cancelCharacterEdit(){
 
-editingCharacterIndex = -1;
+  editingCharacterIndex = -1;
 
-$("charName").value = "";
-$("charAge").value = "";
-$("charGender").value = "";
-$("charFace").value = "";
-$("charHair").value = "";
-$("charClothes").value = "";
-$("charPersonality").value = "";
+  $("charName").value = "";
+  $("charAge").value = "";
+  $("charGender").value = "";
+  $("charFace").value = "";
+  $("charHair").value = "";
+  $("charClothes").value = "";
+  $("charPersonality").value = "";
 
-$("characterFormTitle").textContent =
-"➕ Add New Character";
+  $("characterFormTitle").textContent =
+    "➕ Add New Character";
 
-$("addCharacterBtn").textContent =
-"➕ Add Character";
+  $("addCharacterBtn").textContent =
+    "➕ Add Character";
 
-$("cancelEditBtn").classList.add("hidden");
+  $("cancelEditBtn").classList.add("hidden");
 
 }
 
+// ==================================
 // EDIT CHARACTER
+// ==================================
 
 function editCharacter(index){
 
-const c = cinemaCharacters[index];
+  const c = cinemaCharacters[index];
 
-if(!c) return;
+  if(!c) return;
 
-editingCharacterIndex = index;
+  editingCharacterIndex = index;
 
-$("charName").value = c.name;
-$("charAge").value = c.age;
-$("charGender").value = c.gender;
-$("charFace").value = c.face;
-$("charHair").value = c.hair;
-$("charClothes").value = c.clothes;
-$("charPersonality").value = c.personality;
+  $("charName").value = c.name;
+  $("charAge").value = c.age;
+  $("charGender").value = c.gender;
+  $("charFace").value = c.face;
+  $("charHair").value = c.hair;
+  $("charClothes").value = c.clothes;
+  $("charPersonality").value = c.personality;
 
-$("characterFormTitle").textContent =
-"✏️ Edit Character: " + c.name;
+  $("characterFormTitle").textContent =
+    "✏️ Edit Character: " + c.name;
 
-$("addCharacterBtn").textContent =
-"Save Character Changes";
+  $("addCharacterBtn").textContent =
+    "Save Character Changes";
 
-$("cancelEditBtn").classList.remove("hidden");
+  $("cancelEditBtn").classList.remove("hidden");
 
-$("charName").scrollIntoView({
-behavior:"smooth",
-block:"center"
-});
+  $("charName").scrollIntoView({
+    behavior:"smooth",
+    block:"center"
+  });
 
 }
 
+// ==================================
 // DELETE CHARACTER
+// ==================================
 
 function deleteCharacter(index){
 
-const character = cinemaCharacters[index];
+  const character = cinemaCharacters[index];
 
-if(!character) return;
+  if(!character) return;
 
-if(!confirm("Delete character " + character.name + "?")){
-return;
+  if(!confirm("Delete character " + character.name + "?")){
+    return;
+  }
+
+  cinemaCharacters.splice(index,1);
+
+  if(editingCharacterIndex === index){
+
+    cancelCharacterEdit();
+
+  }else if(editingCharacterIndex > index){
+
+    editingCharacterIndex--;
+
+  }
+
+  saveCinemaProject();
+  renderCharacters();
+
 }
 
-cinemaCharacters.splice(index,1);
-
-if(editingCharacterIndex === index){
-cancelCharacterEdit();
-}
-
-renderCharacters();
-
-}
-
+// ==================================
 // DISPLAY CHARACTER LIST
+// ==================================
 
 function renderCharacters(){
 
-const list = $("characterList");
+  const list = $("characterList");
 
-list.innerHTML = "";
+  list.innerHTML = "";
 
-if(cinemaCharacters.length === 0){
+  if(cinemaCharacters.length === 0){
 
-const empty = document.createElement("p");
-empty.className = "note";
-empty.textContent = "No characters added yet.";
+    const empty = document.createElement("p");
+    empty.className = "note";
+    empty.textContent = "No characters added yet.";
 
-list.appendChild(empty);
-return;
+    list.appendChild(empty);
+    return;
+
+  }
+
+  cinemaCharacters.forEach((c,index)=>{
+
+    const card = document.createElement("div");
+    card.className = "character-card";
+
+    const title = document.createElement("h3");
+    title.textContent =
+      "👤 " + (index+1) + ". " + c.name;
+
+    card.appendChild(title);
+
+    const details = [
+
+      "Age: " + (c.age || "Not specified"),
+      "Gender: " + (c.gender || "Not specified"),
+      "Face: " + (c.face || "Not specified"),
+      "Hair: " + (c.hair || "Not specified"),
+      "Clothes: " + (c.clothes || "Not specified"),
+      "Personality: " + (c.personality || "Not specified")
+
+    ];
+
+    details.forEach(detail=>{
+
+      const p = document.createElement("p");
+      p.textContent = detail;
+      card.appendChild(p);
+
+    });
+
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "secondary";
+    edit.textContent = "Edit Character";
+    edit.onclick = ()=>editCharacter(index);
+
+    card.appendChild(edit);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "danger";
+    remove.textContent = "Delete Character";
+    remove.onclick = ()=>deleteCharacter(index);
+
+    card.appendChild(remove);
+
+    list.appendChild(card);
+
+  });
 
 }
 
-cinemaCharacters.forEach((c,index)=>{
+// ==================================
+// SCENE CARD HELPER
+// ==================================
 
-const card = document.createElement("div");
-card.className = "character-card";
+function addSceneField(card,label,value){
 
-const title = document.createElement("h3");
-title.textContent =
-"👤 " + (index+1) + ". " + c.name;
+  const field = document.createElement("div");
+  field.className = "scene-field";
 
-card.appendChild(title);
+  const strong = document.createElement("strong");
+  strong.textContent = label;
 
-const details = [
+  const paragraph = document.createElement("p");
+  paragraph.textContent =
+    value === undefined || value === null || value === ""
+    ? "Not available"
+    : String(value);
 
-"Age: " + (c.age || "Not specified"),
-"Gender: " + (c.gender || "Not specified"),
-"Face: " + (c.face || "Not specified"),
-"Hair: " + (c.hair || "Not specified"),
-"Clothes: " + (c.clothes || "Not specified"),
-"Personality: " + (c.personality || "Not specified")
+  field.appendChild(strong);
+  field.appendChild(paragraph);
 
-];
-
-details.forEach(detail=>{
-
-const p = document.createElement("p");
-p.textContent = detail;
-card.appendChild(p);
-
-});
-
-const edit = document.createElement("button");
-edit.type = "button";
-edit.className = "secondary";
-edit.textContent = "Edit Character";
-edit.onclick = ()=>editCharacter(index);
-
-card.appendChild(edit);
-
-const remove = document.createElement("button");
-remove.type = "button";
-remove.className = "danger";
-remove.textContent = "Delete Character";
-remove.onclick = ()=>deleteCharacter(index);
-
-card.appendChild(remove);
-
-list.appendChild(card);
-
-});
+  card.appendChild(field);
 
 }
 
-// GENERATE CINEMA AI 4.0 SCENE PLAN
+// ==================================
+// FORMAT SCENE TIME
+// ==================================
 
+function formatSceneTime(seconds){
 
+  const value = Number(seconds) || 0;
+
+  const minutes = Math.floor(value / 60);
+  const remainingSeconds = value % 60;
+
+  return String(minutes).padStart(2,"0") +
+    ":" +
+    String(remainingSeconds).padStart(2,"0");
+
+}
+
+// ==================================
+// DISPLAY PROFESSIONAL SCENE CARDS
+// ==================================
+
+function renderCinemaPlan(plan){
+
+  const result = $("cinemaResult");
+
+  result.innerHTML = "";
+
+  const heading = document.createElement("h3");
+  heading.textContent =
+    "🎬 AJAY AI STUDIO - Cinema AI 5.1 Results";
+
+  result.appendChild(heading);
+
+  const summary = document.createElement("div");
+  summary.className = "result-summary";
+
+  const modeName =
+    plan.cinemaMode === "character"
+    ? "Character First"
+    : "Story First";
+
+  summary.textContent =
+    "Mode: " + modeName +
+    " | Duration: " + plan.durationMinutes +
+    " Minutes" +
+    " | Total Scenes: " + plan.totalScenes +
+    " | Characters: " +
+    (Array.isArray(plan.characters) ? plan.characters.length : 0) +
+    " | Style: " + (plan.movieStyle || "Not specified") +
+    " | Language: " + (plan.dialogueLanguage || "Not specified");
+
+  result.appendChild(summary);
+
+  const notice = document.createElement("p");
+  notice.className = "note";
+  notice.textContent =
+    "This is a rule-based scene plan. Actual video generation is not connected to Cinema AI yet.";
+
+  result.appendChild(notice);
+
+  if(!Array.isArray(plan.scenes) || plan.scenes.length === 0){
+
+    const errorText = document.createElement("p");
+    errorText.className = "note";
+    errorText.textContent = "No scenes were returned by the planner.";
+
+    result.appendChild(errorText);
+    return;
+
+  }
+
+  plan.scenes.forEach(scene=>{
+
+    const card = document.createElement("div");
+    card.className = "scene-card";
+
+    const title = document.createElement("h3");
+    title.textContent =
+      "🎬 Scene " + scene.sceneNumber;
+
+    card.appendChild(title);
+
+    const meta = document.createElement("div");
+    meta.className = "scene-meta";
+
+    meta.textContent =
+      formatSceneTime(scene.startTimeSeconds) +
+      " - " +
+      formatSceneTime(scene.endTimeSeconds) +
+      " | " +
+      (scene.durationSeconds || 6) +
+      " Seconds | " +
+      (scene.shotType || "Scene");
+
+    card.appendChild(meta);
+
+    addSceneField(
+      card,
+      "📖 Story Moment",
+      scene.storySegment || scene.description
+    );
+
+    addSceneField(
+      card,
+      "👤 Characters in Scene",
+      Array.isArray(scene.charactersInScene)
+      ? scene.charactersInScene.join(", ") || "No registered character assigned"
+      : "Not available"
+    );
+
+    addSceneField(
+      card,
+      "💬 Dialogue",
+      scene.dialogue || "No quoted dialogue found in this story segment."
+    );
+
+    addSceneField(
+      card,
+      "🎙️ Narration",
+      scene.narrationText
+    );
+
+    addSceneField(
+      card,
+      "🎥 Camera Angle",
+      scene.cameraAngle
+    );
+
+    addSceneField(
+      card,
+      "🎥 Camera Movement",
+      scene.cameraDirection
+    );
+
+    addSceneField(
+      card,
+      "💡 Lighting",
+      scene.lighting
+    );
+
+    addSceneField(
+      card,
+      "🎭 Facial Expression",
+      scene.facialExpression
+    );
+
+    addSceneField(
+      card,
+      "🎬 Scene Action",
+      scene.sceneAction
+    );
+
+    addSceneField(
+      card,
+      "🌍 Environment",
+      scene.environment
+    );
+
+    addSceneField(
+      card,
+      "🎨 Visual Style",
+      scene.visualStyle
+    );
+
+    const promptDetails = document.createElement("details");
+    promptDetails.className = "scene-prompt";
+
+    const promptSummary = document.createElement("summary");
+    promptSummary.textContent = "View Complete AI Visual Prompt";
+
+    const prompt = document.createElement("pre");
+    prompt.textContent = scene.visualPrompt || "No visual prompt available.";
+
+    promptDetails.appendChild(promptSummary);
+    promptDetails.appendChild(prompt);
+
+    card.appendChild(promptDetails);
+
+    result.appendChild(card);
+
+  });
+
+}
+
+// ==================================
+// GENERATE CINEMA AI SCENE PLAN
+// ==================================
 
 async function generateCinemaPlan(){
 
-const story = $("cinemaStory").value.trim();
+  const story = $("cinemaStory").value.trim();
 
-const duration = Number($("cinemaDuration").value);
+  const duration = Number($("cinemaDuration").value);
 
-const style = $("cinemaStyle").value;
+  const style = $("cinemaStyle").value;
 
-const language = $("cinemaLanguage").value;
+  const language = $("cinemaLanguage").value;
 
-const password = $("password").value;
+  const password = $("password").value;
 
-const status = $("cinemaStatus");
-const result = $("cinemaResult");
-const button = $("cinemaGenerate");
+  const status = $("cinemaStatus");
+  const result = $("cinemaResult");
+  const button = $("cinemaGenerate");
 
-if(cinemaMode === "character" && cinemaCharacters.length === 0){
+  if(cinemaMode === "character" &&
+     cinemaCharacters.length === 0){
 
-status.textContent =
-"Character First Mode: Please create at least one character first.";
+    status.textContent =
+      "Character First Mode: Please create at least one character first.";
 
-return;
+    return;
 
-}
+  }
 
-if(!story){
+  if(!story){
 
-status.textContent =
-"Please write your movie story.";
+    status.textContent =
+      "Please write your movie story.";
 
-return;
+    return;
 
-}
+  }
 
-if(!password){
+  if(!password){
 
-status.textContent =
-"Please enter your App Access Password above.";
+    status.textContent =
+      "Please enter your App Access Password above.";
 
-return;
+    return;
 
-}
+  }
 
-if(editingCharacterIndex >= 0){
+  if(editingCharacterIndex >= 0){
 
-status.textContent =
-"Please save or cancel character editing first.";
+    status.textContent =
+      "Please save or cancel character editing first.";
 
-return;
+    return;
 
-}
+  }
 
-button.disabled = true;
-button.textContent = "Creating Scene Plan...";
+  if(story.length > 20000){
 
-status.textContent =
-"Connecting to AJAY AI STUDIO Cinema Server...";
+    status.textContent =
+      "Story is too long. Maximum 20000 characters.";
 
-result.innerHTML = "";
+    return;
 
-try{
+  }
 
-const response = await fetch("/api/cinema/plan",{
+  saveCinemaProject();
 
-method:"POST",
+  button.disabled = true;
+  button.textContent = "Creating Scene Plan...";
 
-headers:{
-"Content-Type":"application/json",
-"x-app-password":password
-},
+  status.textContent =
+    "Connecting to AJAY AI STUDIO Cinema Server...";
 
-body:JSON.stringify({
+  result.innerHTML = "";
 
-story:story,
-durationMinutes:duration,
-characters:cinemaCharacters,
-style:style,
-language:language,
-cinemaMode:cinemaMode
+  try{
 
-})
+    const response = await fetch("/api/cinema/plan",{
 
-});
+      method:"POST",
 
-const data = await response.json();
+      headers:{
+        "Content-Type":"application/json",
+        "x-app-password":password
+      },
 
-if(!response.ok){
+      body:JSON.stringify({
 
-throw new Error(
-typeof data.error === "string"
-? data.error
-: JSON.stringify(data.error || data)
-);
+        story:story,
+        durationMinutes:duration,
+        characters:cinemaCharacters,
+        style:style,
+        language:language,
+        cinemaMode:cinemaMode
 
-}
+      })
 
-if(!data.success || !data.plan){
+    });
 
-throw new Error("Cinema scene plan was not received.");
+    const data = await response.json();
 
-}
+    if(!response.ok){
 
-status.textContent =
-"Cinema AI 5.0 Scene Plan Created Successfully!";
+      throw new Error(
+        typeof data.error === "string"
+        ? data.error
+        : JSON.stringify(data.error || data)
+      );
 
-const heading = document.createElement("h3");
+    }
 
-heading.textContent =
-"🎬 AJAY AI STUDIO - Cinema AI 5.0 Results";
+    if(!data.success || !data.plan){
 
-result.appendChild(heading);
+      throw new Error("Cinema scene plan was not received.");
 
-const summary = document.createElement("p");
+    }
 
-summary.textContent =
-"Mode: " +
-(data.plan.cinemaMode === "character" ? "Character First" : "Story First") +
-" | Duration: " + data.plan.durationMinutes +
-" Minutes | Total Scenes: " + data.plan.totalScenes;
+    status.textContent =
+      "Cinema AI 5.1 Scene Plan Created Successfully!";
 
-result.appendChild(summary);
+    renderCinemaPlan(data.plan);
 
-const settings = document.createElement("p");
+  }catch(error){
 
-const styleName =
-style === "realistic"
-? "Realistic Cinematic"
-: "3D Cartoon Animation";
+    status.textContent =
+      "Cinema Error: " + error.message;
 
-const languageName = {
-hindi:"Hindi",
-english:"English",
-bhojpuri:"Bhojpuri"
-}[language] || language;
+  }finally{
 
-settings.textContent =
-"Selected Style: " + styleName +
-" | Selected Language: " + languageName;
+    button.disabled = false;
+    button.textContent = "🎬 Create Cinema Scene Plan";
 
-result.appendChild(settings);
-
-const characterSummary = document.createElement("p");
-
-characterSummary.textContent =
-"Total Characters: " + data.plan.characters.length;
-
-result.appendChild(characterSummary);
-
-const pre = document.createElement("pre");
-
-pre.textContent = JSON.stringify(data.plan,null,2);
-
-result.appendChild(pre);
-
-}catch(error){
-
-status.textContent =
-"Cinema Error: " + error.message;
-
-}finally{
-
-button.disabled = false;
-button.textContent = "🎬 Create Cinema Scene Plan";
+  }
 
 }
 
-}
+// ==================================
+// STARTUP - RESTORE SAVED CINEMA DATA
+// ==================================
+
+loadCinemaProject();
+
+setupCinemaAutoSave();
+
+setCinemaMode(cinemaMode);
+
+renderCharacters();
 
 </script>
 
