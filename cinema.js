@@ -2,13 +2,13 @@
 "use strict";
 
 // ============================================
-// AJAY AI STUDIO - CINEMA AI 5.4
-// Advanced Rule-Based Movie Scene Planner
+// AJAY AI STUDIO - CINEMA AI 5.5
+// Smart Rule-Based Scene Expansion
 // No External API - Zero Magic Hour Credits
 // ============================================
 
 const PROJECT_NAME = "AJAY AI STUDIO - CINEMA AI";
-const VERSION = "5.4";
+const VERSION = "5.5";
 
 const ALLOWED_DURATIONS = [1, 2, 5];
 const SCENE_DURATION_SECONDS = 6;
@@ -20,11 +20,11 @@ const MAX_CHARACTERS = 30;
 // ============================================
 
 function cleanText(value, fallback = "") {
-  if (value === null || value === undefined) {
-    return fallback;
-  }
+  if (value === null || value === undefined) return fallback;
 
-  return String(value).replace(/\s+/g, " ").trim() || fallback;
+  return String(value)
+    .replace(/\s+/g, " ")
+    .trim() || fallback;
 }
 
 function escapeRegex(value) {
@@ -40,13 +40,16 @@ function makeId(value, index) {
   return base || "character-" + (index + 1);
 }
 
+function safeArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
 // ============================================
 // SENTENCE SPLITTER
 // ============================================
 
 function splitSentences(text) {
   const source = cleanText(text);
-
   if (!source) return [];
 
   const sentences = [];
@@ -63,8 +66,6 @@ function splitSentences(text) {
     "«": "»"
   };
 
-  const closingQuotes = new Set(Object.values(quotePairs));
-
   for (let i = 0; i < source.length; i++) {
     const ch = source[i];
     current += ch;
@@ -79,67 +80,84 @@ function splitSentences(text) {
       continue;
     }
 
-    if (closingQuotes.has(ch)) continue;
-
     if (/[.!?।]/u.test(ch)) {
-      if (current.trim()) {
-        sentences.push(current.trim());
-      }
-
+      if (current.trim()) sentences.push(current.trim());
       current = "";
     }
   }
 
-  if (current.trim()) {
-    sentences.push(current.trim());
-  }
+  if (current.trim()) sentences.push(current.trim());
 
   return sentences;
 }
 
 // ============================================
-// STORY MOMENT DISTRIBUTION
+// STORY MOMENT EXTRACTION
 // ============================================
+
+function splitStoryClauses(sentence) {
+  const parts = String(sentence || "")
+    .split(/\s*(?:[,;:،]|—|–)\s*/u)
+    .map(part => part.trim())
+    .filter(Boolean);
+
+  const result = [];
+
+  for (const part of parts) {
+    // Split clear action connectors, but do not
+    // split every ordinary occurrence of "and".
+    const subParts = part.split(
+      /\s+(?=(?:फिर|लेकिन|इसके बाद|तभी|उधर|और फिर)\s+)/u
+    ).map(x => x.trim()).filter(Boolean);
+
+    result.push(...subParts);
+  }
+
+  return result.length ? result : [sentence];
+}
 
 function createStoryMoments(story, sceneCount) {
   const sentences = splitSentences(story);
-
-  if (!sentences.length) {
-    return Array(sceneCount).fill(
-      "Visualize the movie story naturally."
-    );
-  }
-
-  // Break long sentences into smaller story moments.
   const moments = [];
 
-  sentences.forEach(sentence => {
-    const parts = sentence.split(
-      /(?<=[,;:])\s+/u
-    ).filter(Boolean);
-
-    if (parts.length > 1) {
-      parts.forEach(part => {
-        moments.push(part.trim());
-      });
-    } else {
-      moments.push(sentence);
+  for (const sentence of sentences) {
+    const parts = splitStoryClauses(sentence);
+    for (const part of parts) {
+      if (part && !moments.includes(part)) moments.push(part);
     }
-  });
+  }
 
-  // If there are fewer moments than scenes,
-  // reuse story moments without inventing events.
+  if (!moments.length) {
+    moments.push("Visualize the supplied story naturally.");
+  }
+
+  // Each story moment is assigned a continuous scene range.
+  // Short stories receive different camera/action coverage,
+  // not fabricated plot events.
   const result = [];
+  const coverageNames = [
+    "Establish the setting and situation",
+    "Show the character in the environment",
+    "Focus on a meaningful visual detail",
+    "Show a natural body movement",
+    "Capture the character's emotional reaction"
+  ];
 
   for (let i = 0; i < sceneCount; i++) {
-    const index = Math.min(
+    const momentIndex = Math.min(
       moments.length - 1,
       Math.floor(i * moments.length / sceneCount)
     );
 
-    result.push(
-      moments[index] || moments[moments.length - 1]
-    );
+    const coverageIndex = i % coverageNames.length;
+
+    result.push({
+      text: moments[momentIndex],
+      momentIndex,
+      coverage: coverageNames[coverageIndex],
+      coverageIndex,
+      repeatedMoment: moments.length < sceneCount
+    });
   }
 
   return result;
@@ -150,19 +168,14 @@ function createStoryMoments(story, sceneCount) {
 // ============================================
 
 function normalizeCharacters(characters) {
-  if (!Array.isArray(characters)) return [];
-
-  return characters.slice(0, MAX_CHARACTERS).map(
-    (character, index) => {
-
+  return safeArray(characters)
+    .slice(0, MAX_CHARACTERS)
+    .map((character, index) => {
       const item = character && typeof character === "object"
         ? character
         : {};
 
-      const name = cleanText(
-        item.name,
-        "Character " + (index + 1)
-      );
+      const name = cleanText(item.name, "Character " + (index + 1));
 
       const aliases = Array.isArray(item.aliases)
         ? item.aliases.map(x => cleanText(x)).filter(Boolean)
@@ -175,12 +188,10 @@ function normalizeCharacters(characters) {
       const gender = cleanText(item.gender, "Not specified");
       const face = cleanText(item.face, "Natural facial features");
       const hair = cleanText(item.hair, "Natural hairstyle");
-
       const clothes = cleanText(
         item.clothes,
         "Clothing as described in the story"
       );
-
       const personality = cleanText(
         item.personality,
         "As described in the story"
@@ -194,7 +205,7 @@ function normalizeCharacters(characters) {
         "Hair: " + hair,
         "Clothes: " + clothes,
         "Personality: " + personality,
-        "Keep exactly the same face, age, hairstyle, clothing design and identity in every scene."
+        "Keep the same face, age, hairstyle, clothing design and identity in every scene."
       ].join("; ");
 
       return {
@@ -208,16 +219,14 @@ function normalizeCharacters(characters) {
         personality,
         aliases,
         appearanceLock,
-
         consistencyInstructions:
-          "Use exactly the same character identity, face, hairstyle, clothing, age and body proportions in every scene. Never redesign or recast this character."
+          "Use the same character identity, face, hairstyle, clothing, age and body proportions in every scene. Never redesign or recast this character."
       };
-    }
-  );
+    });
 }
 
 // ============================================
-// HINDI AND BHOJPURI CHARACTER ALIASES
+// HINDI / BHOJPURI CHARACTER ALIASES
 // ============================================
 
 const HINDI_NAME_ALIASES = {
@@ -250,7 +259,7 @@ const HINDI_NAME_ALIASES = {
 function getCharacterTerms(character) {
   const terms = [
     character.name,
-    ...(character.aliases || [])
+    ...safeArray(character.aliases)
   ];
 
   const lowerName = character.name.toLowerCase();
@@ -264,15 +273,16 @@ function getCharacterTerms(character) {
   )];
 }
 
-// ============================================
-// CHARACTER NAME MATCHING
-// ============================================
-
 function containsTerm(text, term) {
   const source = String(text || "").toLocaleLowerCase();
   const target = String(term || "").toLocaleLowerCase();
 
   if (!target) return false;
+
+  // Hindi and other Unicode names are matched as text.
+  if (/[\u0900-\u097f]/u.test(target)) {
+    return source.includes(target);
+  }
 
   const regex = new RegExp(
     "(^|[^\\p{L}\\p{N}])" +
@@ -284,18 +294,68 @@ function containsTerm(text, term) {
   return regex.test(source);
 }
 
-function findCharactersInScene(sceneText, characters, mode) {
+function findCharactersInScene(
+  sceneText,
+  characters,
+  mode,
+  fullStory
+) {
   if (!characters.length) return [];
 
-  if (mode === "character-first") {
-    return characters;
-  }
+  if (mode === "character-first") return characters;
 
-  return characters.filter(character =>
+  const found = characters.filter(character =>
     getCharacterTerms(character).some(term =>
       containsTerm(sceneText, term)
     )
   );
+
+  if (found.length) return found;
+
+  // Context fallback for common family references.
+  const text = String(sceneText || "").toLowerCase();
+
+  const motherWords =
+    /माँ|मां|माता|अम्मा|मम्मी|mother|maa|mummy/u;
+
+  const fatherWords =
+    /पिता|पिताजी|बाबूजी|पापा|father|papa/u;
+
+  const childWords =
+    /बेटा|बेटी|पुत्र|पुत्री|son|daughter/u;
+
+  const context = String(fullStory || "").toLowerCase();
+
+  return characters.filter(character => {
+    const name = character.name.toLowerCase();
+
+    if (
+      motherWords.test(text) &&
+      (name === "mother" || name === "maa" || name === "mummy")
+    ) return true;
+
+    if (
+      fatherWords.test(text) &&
+      (name === "father" || name === "papa")
+    ) return true;
+
+    if (
+      childWords.test(text) &&
+      (name === "son" || name === "daughter")
+    ) return true;
+
+    // If a sentence uses a relationship reference such as
+    // "उसकी माँ", include a named character only when the
+    // relationship is supported by the registered profile.
+    if (
+      /उसकी|उसका|उसके|अपनी|अपने/u.test(text) &&
+      context.includes(name)
+    ) {
+      return false;
+    }
+
+    return false;
+  });
 }
 
 // ============================================
@@ -312,15 +372,9 @@ function getLanguageName(language) {
 }
 
 function getStyleName(style) {
-  const value = cleanText(
-    style,
-    "Realistic Cinematic"
-  ).toLowerCase();
+  const value = cleanText(style, "Realistic Cinematic").toLowerCase();
 
-  if (
-    value.includes("3d") ||
-    value.includes("cartoon")
-  ) {
+  if (value.includes("3d") || value.includes("cartoon")) {
     return "3D Cartoon Animation";
   }
 
@@ -328,19 +382,15 @@ function getStyleName(style) {
 }
 
 function getModeName(mode) {
-  const value = cleanText(
-    mode,
-    "story-first"
-  ).toLowerCase();
+  const value = cleanText(mode, "story-first").toLowerCase();
 
-  return value === "character" ||
-    value === "character-first"
-      ? "character-first"
-      : "story-first";
+  return value === "character" || value === "character-first"
+    ? "character-first"
+    : "story-first";
 }
 
 // ============================================
-// DIALOGUE EXTRACTION
+// DIALOGUE
 // ============================================
 
 function extractDialogueLines(text) {
@@ -354,35 +404,19 @@ function extractDialogueLines(text) {
 
   while ((match = pattern.exec(source)) !== null) {
     const spoken = match.slice(1).find(Boolean);
-
-    if (spoken && spoken.trim()) {
-      results.push(spoken.trim());
-    }
+    if (spoken && spoken.trim()) results.push(spoken.trim());
   }
 
   return results;
 }
 
-// ============================================
-// DIALOGUE SPEAKER DETECTION
-// ============================================
-
 function findDialogueSpeaker(source, dialogue, characters) {
-  if (!characters.length) {
-    return "Unknown Speaker";
-  }
+  if (!characters.length) return "Unknown Speaker";
 
   const position = source.indexOf(dialogue);
+  if (position < 0) return "Unknown Speaker";
 
-  if (position < 0) {
-    return "Unknown Speaker";
-  }
-
-  const before = source.slice(
-    Math.max(0, position - 120),
-    position
-  );
-
+  const before = source.slice(Math.max(0, position - 120), position);
   const after = source.slice(
     position + dialogue.length,
     position + dialogue.length + 100
@@ -396,34 +430,16 @@ function findDialogueSpeaker(source, dialogue, characters) {
       const escaped = escapeRegex(term);
 
       const beforePattern = new RegExp(
-        escaped +
-        "[\\s\\S]{0,70}" +
-        verbs +
-        "\\s*$",
+        escaped + "[\\s\\S]{0,70}" + verbs + "\\s*$",
         "iu"
       );
 
       const afterPattern = new RegExp(
-        "^\\s*" +
-        escaped +
-        "\\s*" +
-        verbs,
+        "^\\s*" + escaped + "\\s*" + verbs,
         "iu"
       );
 
-      const directPattern = new RegExp(
-        "(?:^|[^\\p{L}\\p{N}])" +
-        escaped +
-        "\\s+" +
-        "(?:said|asked|replied|shouted|whispered)",
-        "iu"
-      );
-
-      if (
-        beforePattern.test(before) ||
-        afterPattern.test(after) ||
-        directPattern.test(before)
-      ) {
+      if (beforePattern.test(before) || afterPattern.test(after)) {
         return character.name;
       }
     }
@@ -434,11 +450,7 @@ function findDialogueSpeaker(source, dialogue, characters) {
 
 function createDialogueRecords(text, characters) {
   return extractDialogueLines(text).map(dialogue => ({
-    speaker: findDialogueSpeaker(
-      text,
-      dialogue,
-      characters
-    ),
+    speaker: findDialogueSpeaker(text, dialogue, characters),
     text: dialogue,
     type: "dialogue"
   }));
@@ -448,10 +460,6 @@ function extractDialogue(text) {
   return extractDialogueLines(text).join("\n");
 }
 
-// ============================================
-// NARRATION
-// ============================================
-
 function extractNarration(text) {
   return String(text || "")
     .replace(
@@ -460,6 +468,123 @@ function extractNarration(text) {
     )
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// ============================================
+// STORY-AWARE VISUAL ACTIONS
+// ============================================
+
+function getStoryCategory(text) {
+  const value = String(text || "").toLowerCase();
+
+  if (/बीमार|बुखार|अस्पताल|इलाज|दवा|डॉक्टर|sick|ill|hospital|medicine|doctor/u.test(value)) {
+    return "illness";
+  }
+
+  if (/गरीब|गरीबी|पैसा नहीं|भूखा|झोपड़ी|poor|poverty|hungry/u.test(value)) {
+    return "poverty";
+  }
+
+  if (/मेहनत|काम करता|काम करती|मजदूरी|कमाता|कमाती|काम पर|work|working|labor/u.test(value)) {
+    return "work";
+  }
+
+  if (/रोया|रोई|आँसू|आंसू|दुख|उदास|cry|sad|tears/u.test(value)) {
+    return "sadness";
+  }
+
+  if (/खुश|मुस्क|हँस|हंस|happy|smile|laugh/u.test(value)) {
+    return "happiness";
+  }
+
+  if (/मिला|मिली|मिलता|मिलती|found|finds|discovers/u.test(value)) {
+    return "discovery";
+  }
+
+  if (/घर|कमरा|आँगन|आंगन|गाँव|गांव|घर में|home|room|village/u.test(value)) {
+    return "home";
+  }
+
+  return "general";
+}
+
+const COVERAGE_ACTIONS = [
+  "Begin with a clear establishing composition that shows the situation.",
+  "Show the character naturally within the setting, using believable body language.",
+  "Focus on a meaningful visual detail that supports the supplied story moment.",
+  "Capture the character's facial reaction and emotional response.",
+  "Show the environment and the character's relationship to the surroundings."
+];
+
+function getSceneAction(text, coverageIndex) {
+  const category = getStoryCategory(text);
+  const coverage = COVERAGE_ACTIONS[
+    coverageIndex % COVERAGE_ACTIONS.length
+  ];
+
+  const actions = {
+    illness: [
+      "Show the sick person's condition in a calm, respectful way.",
+      "Focus on the person's tired expression and resting posture.",
+      "Show a close visual detail of the quiet recovery environment.",
+      "Capture the concern and emotion connected to the illness.",
+      "Frame the person and surroundings to communicate the situation."
+    ],
+    poverty: [
+      "Establish the modest surroundings without exaggerating the situation.",
+      "Show the character in the simple environment described by the story.",
+      "Focus on realistic details that communicate limited resources.",
+      "Capture the character's thoughtful or concerned expression.",
+      "Show the character within the surroundings using natural movement."
+    ],
+    work: [
+      "Show the character preparing for or continuing the work described in the story.",
+      "Focus on the character's hands, posture and effort while working.",
+      "Show a wider view of the work environment without inventing a specific job.",
+      "Capture the character's tired but determined expression.",
+      "Show the character continuing the same effort in a natural cinematic composition."
+    ],
+    sadness: [
+      "Capture the character's sadness through restrained facial expression.",
+      "Focus on the eyes and subtle emotional body language.",
+      "Show the character quietly reacting to the situation.",
+      "Use a close composition to emphasize the emotional moment.",
+      "Hold on the character's natural emotional response."
+    ],
+    happiness: [
+      "Capture a natural smile and relaxed body language.",
+      "Show the character responding warmly to the moment.",
+      "Focus on the expression and small gestures of happiness.",
+      "Show a wider view of the positive atmosphere.",
+      "Use a gentle cinematic composition to hold the happy moment."
+    ],
+    discovery: [
+      "Show the character noticing the object or situation described in the story.",
+      "Focus on the character's attention and reaction.",
+      "Use a close view of the relevant story detail without adding new objects.",
+      "Capture the character considering what has been discovered.",
+      "Show the discovery moment clearly from a different visual perspective."
+    ],
+    home: [
+      "Establish the home environment described in the story.",
+      "Show the character moving naturally within the home setting.",
+      "Focus on a relevant detail of the surroundings.",
+      "Capture the character's expression in the familiar environment.",
+      "Show the relationship between the character and the home setting."
+    ],
+    general: [
+      "Show the supplied story moment with a clear, natural action.",
+      "Focus on the character's posture, gestures and expression.",
+      "Use a close visual detail that supports the story moment.",
+      "Show the environment connected to the story.",
+      "Capture the moment with a coherent cinematic composition."
+    ]
+  };
+
+  const options = actions[category] || actions.general;
+  const specificAction = options[coverageIndex % options.length];
+
+  return specificAction + " " + coverage;
 }
 
 // ============================================
@@ -479,23 +604,14 @@ const SHOT_TYPES = [
   "Cinematic Two-Shot"
 ];
 
-function getShotType(index) {
-  return SHOT_TYPES[index % SHOT_TYPES.length];
-}
-
 const CAMERA_ANGLES = [
   "Eye-Level Angle",
   "Low Angle",
   "High Angle",
   "Over-the-Shoulder Angle",
   "Three-Quarter Angle",
-  "Dutch Angle",
   "Side Profile Angle"
 ];
-
-function getCameraAngle(index) {
-  return CAMERA_ANGLES[index % CAMERA_ANGLES.length];
-}
 
 const CAMERA_MOVEMENTS = [
   "Slow cinematic push-in",
@@ -508,15 +624,23 @@ const CAMERA_MOVEMENTS = [
   "Natural handheld cinematic movement"
 ];
 
-function getCameraDirection(index) {
-  return CAMERA_MOVEMENTS[index % CAMERA_MOVEMENTS.length];
+function getShotType(index, coverageIndex) {
+  return SHOT_TYPES[(index + coverageIndex) % SHOT_TYPES.length];
+}
+
+function getCameraAngle(index, coverageIndex) {
+  return CAMERA_ANGLES[(index + coverageIndex) % CAMERA_ANGLES.length];
+}
+
+function getCameraDirection(index, coverageIndex) {
+  return CAMERA_MOVEMENTS[(index + coverageIndex) % CAMERA_MOVEMENTS.length];
 }
 
 // ============================================
-// LIGHTING
+// LIGHTING / ENVIRONMENT / EXPRESSION
 // ============================================
 
-function getLighting(index, style) {
+function getLighting(index, style, category) {
   if (style === "3D Cartoon Animation") {
     const cartoon = [
       "Soft colorful studio lighting",
@@ -528,87 +652,72 @@ function getLighting(index, style) {
     return cartoon[index % cartoon.length];
   }
 
-  const realistic = [
+  if (category === "illness" || category === "sadness") {
+    return [
+      "Soft natural window lighting",
+      "Gentle cinematic low-key lighting",
+      "Muted natural indoor lighting"
+    ][index % 3];
+  }
+
+  if (category === "happiness") {
+    return [
+      "Warm natural sunlight",
+      "Soft golden-hour lighting",
+      "Bright gentle cinematic lighting"
+    ][index % 3];
+  }
+
+  return [
     "Natural cinematic lighting",
     "Soft directional key light",
     "Moody dramatic practical lighting",
     "Warm golden-hour lighting",
     "Soft natural window lighting",
     "Cinematic low-key lighting"
-  ];
-
-  return realistic[index % realistic.length];
+  ][index % 6];
 }
 
-// ============================================
-// ENVIRONMENT
-// ============================================
-
-function getEnvironment(index, style) {
+function getEnvironment(style, category) {
   if (style === "3D Cartoon Animation") {
     return "Detailed high-quality stylized 3D animated environment, expressive colors, realistic shadows and polished 3D textures.";
+  }
+
+  if (category === "home" || category === "illness") {
+    return "Believable modest indoor environment with natural textures, realistic shadows and cinematic depth of field. Do not add unsupported story details.";
+  }
+
+  if (category === "poverty") {
+    return "Believable modest surroundings, natural textures, realistic shadows and cinematic depth of field. Avoid stereotypes or exaggerated misery.";
   }
 
   return "Photorealistic real-world environment, natural textures, realistic shadows, cinematic depth of field and believable surroundings.";
 }
 
-// ============================================
-// FACIAL EXPRESSION
-// ============================================
-
 function getExpression(text) {
   const value = String(text || "").toLowerCase();
 
-  if (/रोया|रोई|आँसू|आंसू|दुख|उदास|cry|sad|tears|दुखी/u.test(value)) {
-    return "Sad and emotional expression, natural facial movement";
+  if (/रोया|रोई|आँसू|आंसू|दुख|उदास|बीमार|परेशान|cry|sad|tears|sick/u.test(value)) {
+    return "Sad, concerned or tired expression as appropriate to the story moment.";
   }
 
   if (/हँस|हंस|मुस्क|खुश|प्रसन्न|smile|laugh|happy/u.test(value)) {
-    return "Warm natural smiling expression";
+    return "Warm natural smiling expression.";
   }
 
   if (/गुस्सा|क्रोध|नाराज़|नाराज|angry|furious/u.test(value)) {
-    return "Angry and intense expression";
+    return "Angry and intense expression.";
   }
 
   if (/डर|भय|घबरा|scared|afraid|fear/u.test(value)) {
-    return "Fearful and concerned expression";
+    return "Fearful and concerned expression.";
   }
 
-  return "Natural facial expression matching the story moment";
-}
+  if (/मेहनत|काम करता|काम करती|मजदूरी|work|working/u.test(value)) {
+    return "Focused and determined expression.";
+  }
 
-// ============================================
-// VISUAL BEATS
-// ============================================
-
-const VISUAL_BEATS = [
-  "Introduce the story moment with a clear cinematic composition.",
-  "Show the main action naturally with attention to body language.",
-  "Focus on the character's emotional reaction.",
-  "Show important environmental details connected to the story.",
-  "Use a cinematic composition that emphasizes the story moment."
-];
-
-function getVisualBeat(index) {
-  return VISUAL_BEATS[index % VISUAL_BEATS.length];
-}
-
-// ============================================
-// SCENE ACTION
-// ============================================
-
-function getSceneAction(text, beat) {
-  const value = cleanText(
-    text,
-    "Continue the story naturally."
-  );
-
-  const action = value.length > 500
-    ? value.slice(0, 497) + "..."
-    : value;
-
-  return action + " " + beat;
+  return "Natural facial expression matching the story moment.";
 }
 
 // ============================================
@@ -617,22 +726,23 @@ function getSceneAction(text, beat) {
 
 function createVisualPrompt(data) {
   const characterDetails = data.characters.length
-    ? data.characters.map(character =>
-        character.appearanceLock
-      ).join("\n")
+    ? data.characters.map(character => character.appearanceLock).join("\n")
     : "No registered character is explicitly identified in this scene. Do not introduce unnecessary new characters.";
 
   return [
-    "AJAY AI STUDIO CINEMA AI 5.4",
+    "AJAY AI STUDIO CINEMA AI 5.5",
     "SCENE NUMBER: " + data.sceneNumber,
     "MOVIE STYLE: " + data.style,
     "LANGUAGE: " + data.language,
     "",
-    "STORY MOMENT:",
+    "ORIGINAL STORY MOMENT:",
     data.storySegment,
     "",
-    "VISUAL DIRECTION:",
-    data.visualBeat,
+    "SCENE COVERAGE:",
+    data.coverage,
+    "",
+    "SCENE ACTION:",
+    data.sceneAction,
     "",
     "CHARACTER APPEARANCE LOCK:",
     characterDetails,
@@ -646,9 +756,10 @@ function createVisualPrompt(data) {
     "",
     "IMPORTANT INSTRUCTIONS:",
     "Create one coherent cinematic scene.",
-    "Keep the story events faithful to the original story.",
-    "Do not invent new plot events or dialogue.",
+    "Keep the scene faithful to the original story moment.",
+    "Do not invent new plot events, locations, jobs, objects or dialogue.",
     "Do not translate or invent spoken dialogue.",
+    "Use the scene action as visual direction, not as a new plot event.",
     "Keep faces, age, hairstyle, clothes and body proportions consistent.",
     "Maintain visual continuity between connected scenes.",
     "Use natural body movements and realistic expressions.",
@@ -658,7 +769,7 @@ function createVisualPrompt(data) {
 }
 
 // ============================================
-// MAIN CINEMA AI SCENE PLANNER 5.4
+// MAIN CINEMA AI SCENE PLANNER 5.5
 // ============================================
 
 function createScenePlan(
@@ -672,17 +783,13 @@ function createScenePlan(
   }
 
   if (story.length > MAX_STORY_LENGTH) {
-    throw new Error(
-      "Story is too long. Maximum 20000 characters."
-    );
+    throw new Error("Story is too long. Maximum 20000 characters.");
   }
 
   const duration = Number(durationMinutes);
 
   if (!ALLOWED_DURATIONS.includes(duration)) {
-    throw new Error(
-      "Movie duration must be 1, 2 or 5 minutes."
-    );
+    throw new Error("Movie duration must be 1, 2 or 5 minutes.");
   }
 
   const settings = options && typeof options === "object"
@@ -691,51 +798,48 @@ function createScenePlan(
 
   const style = getStyleName(settings.style);
   const language = getLanguageName(settings.language);
-
-  const mode = getModeName(
-    settings.mode || settings.cinemaMode
-  );
+  const mode = getModeName(settings.mode || settings.cinemaMode);
 
   const characterProfiles = normalizeCharacters(characters);
 
   const totalScenes = duration * 10;
   const totalDurationSeconds = duration * 60;
 
-  const storySegments = createStoryMoments(
+  const storyMoments = createStoryMoments(
     story.trim(),
     totalScenes
   );
 
-  // ========================================
-  // BUILD SCENES
-  // ========================================
-
-  const scenes = storySegments.map((segment, index) => {
+  const scenes = storyMoments.map((moment, index) => {
     const sceneNumber = index + 1;
 
-    const startTimeSeconds =
-      index * SCENE_DURATION_SECONDS;
+    const startTimeSeconds = index * SCENE_DURATION_SECONDS;
+    const endTimeSeconds = startTimeSeconds + SCENE_DURATION_SECONDS;
 
-    const endTimeSeconds =
-      startTimeSeconds + SCENE_DURATION_SECONDS;
+    const segment = moment.text;
+    const category = getStoryCategory(segment);
 
     const sceneCharacters = findCharactersInScene(
       segment,
       characterProfiles,
-      mode
+      mode,
+      story
     );
 
-    const shotType = getShotType(index);
-    const cameraAngle = getCameraAngle(index);
-    const cameraDirection = getCameraDirection(index);
-    const lighting = getLighting(index, style);
-    const environment = getEnvironment(index, style);
+    const shotType = getShotType(index, moment.coverageIndex);
+    const cameraAngle = getCameraAngle(index, moment.coverageIndex);
+    const cameraDirection = getCameraDirection(index, moment.coverageIndex);
 
+    const lighting = getLighting(index, style, category);
+    const environment = getEnvironment(style, category);
     const facialExpression = getExpression(segment);
-    const visualBeat = getVisualBeat(index);
+
+    const sceneAction = getSceneAction(
+      segment,
+      moment.coverageIndex
+    );
 
     const dialogue = extractDialogue(segment);
-
     const dialogueLines = createDialogueRecords(
       segment,
       characterProfiles
@@ -743,17 +847,13 @@ function createScenePlan(
 
     const narrationText = extractNarration(segment);
 
-    const sceneAction = getSceneAction(
-      segment,
-      visualBeat
-    );
-
     const visualPrompt = createVisualPrompt({
       sceneNumber,
       style,
       language,
       storySegment: segment,
-      visualBeat,
+      coverage: moment.coverage,
+      sceneAction,
       characters: sceneCharacters,
       shotType,
       cameraAngle,
@@ -778,7 +878,11 @@ function createScenePlan(
       storySegment: segment,
       description: segment,
 
-      visualBeat,
+      storyMomentIndex: moment.momentIndex,
+      sceneCoverage: moment.coverage,
+      repeatedStoryMoment: moment.repeatedMoment,
+
+      visualBeat: moment.coverage,
       sceneAction,
 
       narrationText,
@@ -787,9 +891,7 @@ function createScenePlan(
       dialogueCount: dialogueLines.length,
 
       dialogueSpeakers: [
-        ...new Set(
-          dialogueLines.map(line => line.speaker)
-        )
+        ...new Set(dialogueLines.map(line => line.speaker))
       ],
 
       dialogueLanguage: language,
@@ -802,13 +904,8 @@ function createScenePlan(
       facialExpression,
       visualStyle: style,
 
-      charactersInScene: sceneCharacters.map(
-        character => character.name
-      ),
-
-      characterIdsInScene: sceneCharacters.map(
-        character => character.id
-      ),
+      charactersInScene: sceneCharacters.map(character => character.name),
+      characterIdsInScene: sceneCharacters.map(character => character.id),
 
       characterAppearance: sceneCharacters.map(character => ({
         id: character.id,
@@ -820,8 +917,7 @@ function createScenePlan(
         clothes: character.clothes,
         personality: character.personality,
         appearanceLock: character.appearanceLock,
-        consistencyInstructions:
-          character.consistencyInstructions
+        consistencyInstructions: character.consistencyInstructions
       })),
 
       maintainCharacterConsistency: true,
@@ -833,14 +929,14 @@ function createScenePlan(
     };
   });
 
-  // ========================================
-  // FINAL PROJECT RESPONSE
-  // ========================================
-
   const totalDialogues = scenes.reduce(
     (total, scene) => total + scene.dialogueCount,
     0
   );
+
+  const uniqueStoryMoments = new Set(
+    storyMoments.map(moment => moment.text)
+  ).size;
 
   return {
     projectName: PROJECT_NAME,
@@ -872,14 +968,16 @@ function createScenePlan(
       dialogueLanguage: language,
 
       planningMode:
-        mode === "character-first"
-          ? "Character First"
-          : "Story First",
+        mode === "character-first" ? "Character First" : "Story First",
 
       totalScenes,
       totalDurationSeconds,
       totalCharacters: characterProfiles.length,
-      totalDialogues
+      totalDialogues,
+      uniqueStoryMoments,
+      sceneExpansion: "cinematic-coverage",
+      externalApiUsed: false,
+      creditsUsed: 0
     },
 
     generationType: "rule-based-scene-planning",
