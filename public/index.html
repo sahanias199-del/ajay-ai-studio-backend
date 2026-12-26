@@ -253,11 +253,11 @@ Download Audio
 </a>
 </div>
 
-<!-- CINEMA AI 5.1 -->
+<!-- CINEMA AI 5.3 -->
 
 <div class="panel">
 
-<h2>🎬 AJAY AI STUDIO - CINEMA AI 5.1</h2>
+<h2>🎬 AJAY AI STUDIO - CINEMA AI 5.3</h2>
 
 <p class="note">
 Create your movie story, manage multiple characters and prepare cinematic scene plans.
@@ -1323,6 +1323,101 @@ function addSceneField(card,label,value){
 }
 
 // ==================================
+// DISPLAY NAMED DIALOGUE LINES
+// ==================================
+
+function addDialogueLines(card, scene){
+
+  const field = document.createElement("div");
+  field.className = "scene-field";
+
+  const heading = document.createElement("strong");
+  heading.textContent = "💬 Dialogue & Speaker";
+  field.appendChild(heading);
+
+  const lines = Array.isArray(scene.dialogueLines)
+    ? scene.dialogueLines
+    : [];
+
+  if(!lines.length){
+
+    const paragraph = document.createElement("p");
+    paragraph.textContent = scene.dialogue ||
+      "No quoted dialogue found in this story segment.";
+    field.appendChild(paragraph);
+
+  }else{
+
+    lines.forEach(line=>{
+
+      const row = document.createElement("p");
+      row.style.margin = "0 0 9px";
+      row.style.whiteSpace = "pre-wrap";
+
+      const speaker = document.createElement("strong");
+      speaker.style.display = "inline";
+      speaker.style.color = "#a99aff";
+      speaker.textContent =
+        (line && line.speaker ? line.speaker : "Unknown Speaker") + ": ";
+
+      const words = document.createElement("span");
+      words.textContent = line && line.text ? line.text : "";
+
+      row.appendChild(speaker);
+      row.appendChild(words);
+      field.appendChild(row);
+
+    });
+
+  }
+
+  card.appendChild(field);
+
+}
+
+// ==================================
+// DISPLAY CHARACTER APPEARANCE LOCKS
+// ==================================
+
+function addCharacterAppearance(card, scene){
+
+  const profiles = Array.isArray(scene.characterAppearance)
+    ? scene.characterAppearance
+    : [];
+
+  if(!profiles.length) return;
+
+  const field = document.createElement("div");
+  field.className = "scene-field";
+
+  const heading = document.createElement("strong");
+  heading.textContent = "🔒 Character Appearance & Consistency";
+  field.appendChild(heading);
+
+  profiles.forEach(character=>{
+
+    const block = document.createElement("p");
+    block.style.margin = "0 0 10px";
+    block.textContent = [
+      character.name || "Unnamed Character",
+      "Age: " + (character.age || "Not specified"),
+      "Gender: " + (character.gender || "Not specified"),
+      "Face: " + (character.face || "Not specified"),
+      "Hair: " + (character.hair || "Not specified"),
+      "Clothes: " + (character.clothes || "Not specified"),
+      "Personality: " + (character.personality || "Not specified"),
+      "Appearance lock: " + (character.appearanceLock || "Not available")
+    ].join("\n");
+
+    field.appendChild(block);
+
+  });
+
+  card.appendChild(field);
+
+}
+
+// ==================================
 // FORMAT SCENE TIME
 // ==================================
 
@@ -1351,7 +1446,8 @@ function renderCinemaPlan(plan){
 
   const heading = document.createElement("h3");
   heading.textContent =
-    "🎬 AJAY AI STUDIO - Cinema AI 5.1 Results";
+    "🎬 AJAY AI STUDIO - Cinema AI " +
+    (plan.version || "5.3") + " Results";
 
   result.appendChild(heading);
 
@@ -1433,16 +1529,23 @@ function renderCinemaPlan(plan){
       : "Not available"
     );
 
-    addSceneField(
-      card,
-      "💬 Dialogue",
-      scene.dialogue || "No quoted dialogue found in this story segment."
-    );
+    addDialogueLines(card, scene);
 
     addSceneField(
       card,
-      "🎙️ Narration",
+      "🎙️ Narration (separate from dialogue)",
       scene.narrationText
+    );
+
+    addCharacterAppearance(card, scene);
+
+    addSceneField(
+      card,
+      "🔗 Scene Continuity",
+      scene.continuityInstructions ||
+        (scene.maintainCharacterConsistency
+          ? "Maintain the same registered character appearance and identity across scenes."
+          : "Continuity instructions not available.")
     );
 
     addSceneField(
@@ -1630,7 +1733,7 @@ async function generateCinemaPlan(){
     }
 
     status.textContent =
-      "Cinema AI 5.1 Scene Plan Created Successfully!";
+      "Cinema AI 5.3 Scene Plan Created Successfully!";
 
     renderCinemaPlan(data.plan);
 
