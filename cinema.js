@@ -2,13 +2,13 @@
 "use strict";
 
 // ============================================
-// AJAY AI STUDIO - CINEMA AI 5.5
+// AJAY AI STUDIO - CINEMA AI 5.6
 // Smart Rule-Based Scene Expansion
 // No External API - Zero Magic Hour Credits
 // ============================================
 
 const PROJECT_NAME = "AJAY AI STUDIO - CINEMA AI";
-const VERSION = "5.5";
+const VERSION = "5.6";
 
 const ALLOWED_DURATIONS = [1, 2, 5];
 const SCENE_DURATION_SECONDS = 6;
@@ -76,6 +76,11 @@ function splitSentences(text) {
     }
 
     if (quotePairs[ch]) {
+      // A straight apostrophe inside a word (Mother's) is not
+      // the start of quoted dialogue.
+      if (ch === "'" && i > 0 && /[\p{L}\p{N}]/u.test(source[i - 1])) {
+        continue;
+      }
       activeQuote = quotePairs[ch];
       continue;
     }
@@ -96,24 +101,51 @@ function splitSentences(text) {
 // ============================================
 
 function splitStoryClauses(sentence) {
-  const parts = String(sentence || "")
-    .split(/\s*(?:[,;:،]|—|–)\s*/u)
-    .map(part => part.trim())
-    .filter(Boolean);
+  const source = String(sentence || "");
+  const parts = [];
+  const quotePairs = {
+    "“": "”", "‘": "’", '"': '"', "'": "'",
+    "「": "」", "『": "』", "«": "»"
+  };
+  let activeQuote = null;
+  let current = "";
+
+  // Split punctuation only outside quoted dialogue. Commas inside
+  // dialogue must remain part of the original spoken sentence.
+  for (const ch of source) {
+    if (activeQuote) {
+      current += ch;
+      if (ch === activeQuote) activeQuote = null;
+      continue;
+    }
+    if (quotePairs[ch]) {
+      // Do not mistake possessives/contractions for quoted dialogue.
+      if (ch === "'" && current.length > 0 && /[\p{L}\p{N}]/u.test(current[current.length - 1])) {
+        current += ch;
+        continue;
+      }
+      activeQuote = quotePairs[ch];
+      current += ch;
+      continue;
+    }
+    if (/[;:—–]/u.test(ch)) {
+      if (current.trim()) parts.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim()) parts.push(current.trim());
 
   const result = [];
-
   for (const part of parts) {
-    // Split clear action connectors, but do not
-    // split every ordinary occurrence of "and".
     const subParts = part.split(
       /\s+(?=(?:फिर|लेकिन|इसके बाद|तभी|उधर|और फिर)\s+)/u
     ).map(x => x.trim()).filter(Boolean);
-
     result.push(...subParts);
   }
 
-  return result.length ? result : [sentence];
+  return result.length ? result : [source];
 }
 
 function createStoryMoments(story, sceneCount) {
@@ -129,6 +161,20 @@ function createStoryMoments(story, sceneCount) {
 
   if (!moments.length) {
     moments.push("Visualize the supplied story naturally.");
+  }
+
+  // If the story contains more distinct moments than available scenes,
+  // combine adjacent moments so no part of the story is silently dropped.
+  // This preserves story order and does not invent new plot events.
+  if (moments.length > sceneCount) {
+    const groupedMoments = [];
+    for (let i = 0; i < sceneCount; i++) {
+      const start = Math.floor(i * moments.length / sceneCount);
+      const end = Math.floor((i + 1) * moments.length / sceneCount);
+      groupedMoments.push(moments.slice(start, end).join(" "));
+    }
+    moments.length = 0;
+    moments.push(...groupedMoments);
   }
 
   // Each story moment is assigned a continuous scene range.
@@ -416,41 +462,78 @@ function findDialogueSpeaker(source, dialogue, characters) {
   const position = source.indexOf(dialogue);
   if (position < 0) return "Unknown Speaker";
 
-  const before = source.slice(Math.max(0, position - 120), position);
+  const before = source.slice(Math.max(0, position - 160), position);
   const after = source.slice(
     position + dialogue.length,
     position + dialogue.length + 100
   );
 
-  const verbs =
-    "(?:ने|बोला|बोली|कहा|पूछा|चिल्लाया|चिल्लाई|बताया|उत्तर दिया|said|asked|replied|shouted|whispered|answered)";
+  const hindiVerbs =
+    "(?:बोला|बोली|कहा|पूछा|चिल्लाया|चिल्लाई|बताया|उत्तर\\s+दिया)";
+  const englishVerbs =
+    "(?:said|asked|replied|shouted|whispered|answered)";
+  const candidates = [];
 
   for (const character of characters) {
     for (const term of getCharacterTerms(character)) {
       const escaped = escapeRegex(term);
+      const occurrence = new RegExp(escaped, "giu");
+      let match;
+      let lastIndex = -1;
 
-      const beforePattern = new RegExp(
-        escaped + "[\\s\\S]{0,70}" + verbs + "\\s*$",
-        "iu"
-      );
+      while ((match = occurrence.exec(before)) !== null) {
+        lastIndex = match.index;
+      }
 
-      const afterPattern = new RegExp(
-        "^\\s*" + escaped + "\\s*" + verbs,
-        "iu"
-      );
+      if (lastIndex >= 0) {
+        const afterName = before
+          .slice(lastIndex + term.length)
+          .replace(/[“”‘’"'«»「」『』]\s*$/u, "")
+          .trimEnd();
+        const hindiPattern = new RegExp(
+          "^\\s*ने\\s+[\\s\\S]{0,70}" + hindiVerbs +
+          "\\s*[,;:।.!?—–-]*$",
+          "iu"
+        );
+        const englishPattern = new RegExp(
+          "^[\\s\\S]{0,70}" + englishVerbs +
+          "\\s*[,;:।.!?—–-]*$",
+          "iu"
+        );
 
-      if (beforePattern.test(before) || afterPattern.test(after)) {
-        return character.name;
+        if (hindiPattern.test(afterName) || englishPattern.test(afterName)) {
+          candidates.push({ name: character.name, index: lastIndex });
+        }
       }
     }
+  }
+
+  if (candidates.length) {
+    candidates.sort((a, b) => b.index - a.index);
+    return candidates[0].name;
+  }
+
+  const afterPattern = new RegExp(
+    "^\\s*([^,;:।.!?]{1,50}?)\\s+(?:said|asked|replied|shouted|whispered|answered)",
+    "iu"
+  );
+  const afterMatch = after.match(afterPattern);
+  if (afterMatch) {
+    const speakerText = afterMatch[1].trim().toLowerCase();
+    const matched = characters.find(character =>
+      getCharacterTerms(character).some(term =>
+        term.toLowerCase() === speakerText
+      )
+    );
+    if (matched) return matched.name;
   }
 
   return "Unknown Speaker";
 }
 
-function createDialogueRecords(text, characters) {
+function createDialogueRecords(text, characters, speakerSource = text) {
   return extractDialogueLines(text).map(dialogue => ({
-    speaker: findDialogueSpeaker(text, dialogue, characters),
+    speaker: findDialogueSpeaker(speakerSource, dialogue, characters),
     text: dialogue,
     type: "dialogue"
   }));
@@ -489,7 +572,7 @@ function getStoryCategory(text) {
     return "work";
   }
 
-  if (/रोया|रोई|आँसू|आंसू|दुख|उदास|cry|sad|tears/u.test(value)) {
+if (/रोया|रोई|आँसू|आंसू|दुख|उदास|cry|sad|tears/u.test(value)) {
     return "sadness";
   }
 
@@ -730,7 +813,7 @@ function createVisualPrompt(data) {
     : "No registered character is explicitly identified in this scene. Do not introduce unnecessary new characters.";
 
   return [
-    "AJAY AI STUDIO CINEMA AI 5.5",
+    "AJAY AI STUDIO CINEMA AI 5.6",
     "SCENE NUMBER: " + data.sceneNumber,
     "MOVIE STYLE: " + data.style,
     "LANGUAGE: " + data.language,
@@ -769,7 +852,7 @@ function createVisualPrompt(data) {
 }
 
 // ============================================
-// MAIN CINEMA AI SCENE PLANNER 5.5
+// MAIN CINEMA AI SCENE PLANNER 5.6
 // ============================================
 
 function createScenePlan(
@@ -839,11 +922,18 @@ function createScenePlan(
       moment.coverageIndex
     );
 
-    const dialogue = extractDialogue(segment);
-    const dialogueLines = createDialogueRecords(
-      segment,
-      characterProfiles
-    );
+    const isFirstSceneForMoment = !storyMoments
+      .slice(0, index)
+      .some(previous => previous.momentIndex === moment.momentIndex);
+
+    // Do not repeat the same spoken line in every coverage scene.
+    const dialogue = isFirstSceneForMoment
+      ? extractDialogue(segment)
+      : "";
+
+    const dialogueLines = isFirstSceneForMoment
+      ? createDialogueRecords(segment, characterProfiles, story)
+      : [];
 
     const narrationText = extractNarration(segment);
 
