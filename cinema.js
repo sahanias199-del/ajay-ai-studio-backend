@@ -572,7 +572,7 @@ function getStoryCategory(text) {
     return "work";
   }
 
-if (/रोया|रोई|आँसू|आंसू|दुख|उदास|cry|sad|tears/u.test(value)) {
+  if (/रोया|रोई|आँसू|आंसू|दुख|उदास|cry|sad|tears/u.test(value)) {
     return "sadness";
   }
 
