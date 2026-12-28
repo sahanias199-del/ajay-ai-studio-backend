@@ -301,7 +301,6 @@ placeholder="Write your complete movie story here..."></textarea>
 <option value="5">5 Minutes</option>
 </select>
 </div>
-
 <div>
 <label>Movie Style</label>
 <select id="cinemaStyle">
@@ -492,6 +491,8 @@ async function loadVoices(){
 
   }
 
+}
+
 // ==================================
 // VOICE PREVIEW
 // ==================================
@@ -611,8 +612,7 @@ async function generateVoice(){
         data.downloads?.[0]?.url ||
         data.audio?.url ||
         data.output_url;
-
-      if(data.status === "complete"){
+if(data.status === "complete"){
 
         if(!audioUrl){
           throw new Error("Audio download URL not found.");
@@ -842,38 +842,61 @@ async function recoverVideo(){
   }
 
   status.textContent = "Checking previous video...";
+  preview.hidden = true;
+  download.hidden = true;
 
   try{
-const response = await fetch(
-      "/api/status/"+encodeURIComponent(id),
-      {headers:{"x-app-password":password}}
-    );
 
-    const data = await response.json();
+    for(let i=0;i<60;i++){
 
-    if(!response.ok){
-      throw new Error(data.error || "Status check failed");
+      const response = await fetch(
+        "/api/status/"+encodeURIComponent(id),
+        {headers:{"x-app-password":password}}
+      );
+
+      const data = await response.json();
+
+      if(!response.ok){
+        throw new Error(data.error || "Status check failed");
+      }
+
+      status.textContent = "Previous video status: "+(data.status || "processing");
+
+      if(data.status === "complete"){
+
+        const url =
+          data.downloads?.[0]?.url ||
+          data.download?.url;
+
+        if(!url){
+          throw new Error("Video download link not found.");
+        }
+
+        preview.src = url;
+        preview.hidden = false;
+
+        download.href = url;
+        download.target = "_blank";
+        download.rel = "noopener";
+        download.hidden = false;
+
+        status.textContent = "Your previous video is ready!";
+        return;
+
+      }
+
+      if(data.status === "error" || data.status === "canceled"){
+        throw new Error("Previous video generation failed.");
+      }
+
+      if(i < 59){
+        await new Promise(resolve=>setTimeout(resolve,5000));
+      }
+
     }
 
-    const url =
-      data.downloads?.[0]?.url ||
-      data.download?.url;
-
-    if(data.status === "complete" && url){
-
-      preview.src = url;
-      preview.hidden = false;
-
-      download.href = url;
-      download.hidden = false;
-
-      status.textContent = "Your previous video is ready!";
-
-    }else{
-
-      status.textContent = "Video status: "+data.status;
-
-    }
+    status.textContent =
+      "Video is still processing. Please tap Recover Previous Video again later.";
 
   }catch(error){
 
@@ -1056,8 +1079,7 @@ function setCinemaMode(mode){
 
     $("modeDescription").textContent =
       "Character First: Create your movie characters first, then write the story.";
-
-  }
+}
 
   saveCinemaProject();
 
@@ -1345,8 +1367,7 @@ function addDialogueLines(card, scene){
   }else{
 
     lines.forEach(line=>{
-
-      const row = document.createElement("p");
+const row = document.createElement("p");
       row.style.margin = "0 0 9px";
       row.style.whiteSpace = "pre-wrap";
 
@@ -1443,8 +1464,9 @@ function renderCinemaPlan(plan){
   const heading = document.createElement("h3");
   heading.textContent =
     "🎬 AJAY AI STUDIO - Cinema AI " +
-    (plan.version || "5.3") + " Results";
-result.appendChild(heading);
+    (plan.version || "5.6") + " Results";
+
+  result.appendChild(heading);
 
   const summary = document.createElement("div");
   summary.className = "result-summary";
