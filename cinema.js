@@ -1,13 +1,13 @@
 "use strict";
 
 // ============================================
-// AJAY AI STUDIO - CINEMA AI 5.6
+// AJAY AI STUDIO - CINEMA AI 5.7
 // Smart Rule-Based Scene Expansion
 // No External API - Zero Magic Hour Credits
 // ============================================
 
 const PROJECT_NAME = "AJAY AI STUDIO - CINEMA AI";
-const VERSION = "5.6";
+const VERSION = "5.7";
 
 const ALLOWED_DURATIONS = [1, 2, 5];
 const SCENE_DURATION_SECONDS = 6;
@@ -138,10 +138,50 @@ function splitStoryClauses(sentence) {
 
   const result = [];
   for (const part of parts) {
-    const subParts = part.split(
+    let subParts = part.split(
       /\s+(?=(?:फिर|लेकिन|इसके बाद|तभी|उधर|और फिर)\s+)/u
     ).map(x => x.trim()).filter(Boolean);
-    result.push(...subParts);
+
+    const refined = [];
+    for (const item of subParts) {
+      // Split compact Hindi biography sentences into two faithful facts.
+      // Example: "राजू 25 साल का एक गरीब लड़का है" becomes age + situation.
+      const trailingPunctuation = (item.match(/[।.!?]+$/u) || [""])[0];
+      const itemCore = item.slice(0, item.length - trailingPunctuation.length).trim();
+      let match = itemCore.match(/^(.+?)\s+(\d+)\s+साल\s+का\s+एक\s+(.+?)\s+है$/u);
+      if (match) {
+        refined.push(`${match[1]} ${match[2]} साल का है`);
+        refined.push(`${match[1]} एक ${match[3]} है${trailingPunctuation}`);
+        continue;
+      }
+
+      // Preserve the mother's effort and the education outcome as separate beats.
+      match = item.match(/^(उसकी\s+माँ|उसकी\s+मां|माँ|मां)\s+ने\s+मेहनत\s+करके\s+(.+)$/u);
+      if (match) {
+        refined.push(`${match[1]} ने मेहनत की`);
+        refined.push(`${match[1]} ने ${match[2]}`);
+        continue;
+      }
+
+      // Separate two explicitly stated actions joined by "और".
+      match = item.match(/^(.+?)\s+और\s+(.+)$/u);
+      if (match && /(?:चला\s+गया|चली\s+गई|गया|गई|करता|करती|किया|की)$/u.test(match[1])) {
+        refined.push(match[1].trim());
+        refined.push(match[2].trim());
+        continue;
+      }
+
+      // Separate receiving news from the fact being reported.
+      match = item.match(/^(.+?)\s+पता\s+चला\s+कि\s+(.+)$/u);
+      if (match) {
+        refined.push((match[1] + " पता चला").trim());
+        refined.push(match[2].trim());
+        continue;
+      }
+
+      refined.push(item);
+    }
+    result.push(...refined);
   }
 
   return result.length ? result : [source];
@@ -288,6 +328,7 @@ function normalizeCharacters(characters) {
 // ============================================
 // HINDI / BHOJPURI CHARACTER ALIASES
 // ============================================
+
 const HINDI_NAME_ALIASES = {
   raju: ["राजू", "राजु"],
   raja: ["राजा"],
@@ -354,22 +395,94 @@ function containsTerm(text, term) {
 }
 
 function relationshipTerms(character) {
-  const value = String(character.relationship || "").toLowerCase();
-  const terms = [];
-  const relationMap = [
-    [/mother|mom|mummy|maa|माँ|मां|माता|अम्मा|मम्मी/u, ["माँ", "मां", "माता", "अम्मा", "मम्मी", "mother", "mom", "mummy", "maa"]],
-    [/father|dad|papa|पिता|पिताजी|बाबूजी|पापा/u, ["पिता", "पिताजी", "बाबूजी", "पापा", "father", "dad", "papa"]],
-    [/brother|भाई|भैया/u, ["भाई", "भैया", "brother"]],
-    [/sister|बहन|दीदी/u, ["बहन", "दीदी", "sister"]],
-    [/son|बेटा|पुत्र/u, ["बेटा", "पुत्र", "son"]],
-    [/daughter|बेटी|पुत्री/u, ["बेटी", "पुत्री", "daughter"]],
-    [/wife|पत्नी|बीवी/u, ["पत्नी", "बीवी", "wife"]],
-    [/husband|पति/u, ["पति", "husband"]]
-  ];
-  for (const [pattern, words] of relationMap) {
-    if (pattern.test(value)) terms.push(...words);
+  const role = getCharacterRole(character);
+  const roleMap = {
+    mother: ["माँ", "मां", "माता", "अम्मा", "मम्मी", "mother", "mom", "mummy", "maa"],
+    father: ["पिता", "पिताजी", "बाबूजी", "पापा", "father", "dad", "papa"],
+    brother: ["भाई", "भैया", "brother"],
+    sister: ["बहन", "दीदी", "sister"],
+    son: ["बेटा", "पुत्र", "son"],
+    daughter: ["बेटी", "पुत्री", "daughter"],
+    wife: ["पत्नी", "बीवी", "wife"],
+    husband: ["पति", "husband"]
+  };
+  return roleMap[role] || [];
+}
+
+function getCharacterRole(character) {
+  const identity = [character.name, ...safeArray(character.aliases)]
+    .join(" ")
+    .toLowerCase();
+  const relationship = String(character.relationship || "").trim().toLowerCase();
+  const value = identity + " " + relationship;
+
+  if (/mother|mom|mummy|maa|माँ|मां|माता|अम्मा|मम्मी/u.test(identity) || /^(?:mother|mom|mummy|maa|माँ|मां|माता|अम्मा|मम्मी)(?:\s|$)/u.test(relationship)) return "mother";
+  if (/father|dad|papa|पिता|पिताजी|बाबूजी|पापा/u.test(identity) || /^(?:father|dad|papa|पिता|पिताजी|बाबूजी|पापा)(?:\s|$)/u.test(relationship)) return "father";
+  if (/brother|भाई|भैया/u.test(identity) || /^(?:brother|भाई|भैया)(?:\s|$)/u.test(relationship)) return "brother";
+  if (/sister|बहन|दीदी/u.test(identity) || /^(?:sister|बहन|दीदी)(?:\s|$)/u.test(relationship)) return "sister";
+  if (/wife|पत्नी|बीवी/u.test(identity) || /^(?:wife|पत्नी|बीवी)(?:\s|$)/u.test(relationship)) return "wife";
+  if (/husband|पति/u.test(identity) || /^(?:husband|पति)(?:\s|$)/u.test(relationship)) return "husband";
+  if (/son|बेटा|पुत्र/u.test(identity) || /^(?:son|बेटा|पुत्र)(?:\s|$)/u.test(relationship)) return "son";
+  if (/daughter|बेटी|पुत्री/u.test(identity) || /^(?:daughter|बेटी|पुत्री)(?:\s|$)/u.test(relationship)) return "daughter";
+  return "";
+}
+
+function inferCharacterRelationships(story, characters) {
+  const source = String(story || "");
+  const firstNamedCharacter = characters
+    .map(character => ({
+      character,
+      position: getCharacterTerms(character).reduce((best, term) => {
+        const index = source.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());
+        return index >= 0 && (best < 0 || index < best) ? index : best;
+      }, -1)
+    }))
+    .filter(item => item.position >= 0)
+    .sort((a, b) => a.position - b.position)[0]?.character || characters[0] || null;
+
+  if (!firstNamedCharacter) return characters;
+
+  const mainName = firstNamedCharacter.name;
+  const hasMother = characters.some(character => getCharacterRole(character) === "mother");
+  const hasFather = characters.some(character => getCharacterRole(character) === "father");
+
+  for (const character of characters) {
+    if (character.relationship) continue;
+
+    const role = getCharacterRole(character);
+    if (role === "mother" && character.id !== firstNamedCharacter.id) {
+      character.relationship = "Mother of " + mainName;
+    } else if (role === "father" && character.id !== firstNamedCharacter.id) {
+      character.relationship = "Father of " + mainName;
+    } else if (character.id === firstNamedCharacter.id && hasMother) {
+      character.relationship = "Child of " + characters.find(item => getCharacterRole(item) === "mother").name;
+    } else if (character.id === firstNamedCharacter.id && hasFather) {
+      character.relationship = "Child of " + characters.find(item => getCharacterRole(item) === "father").name;
+    }
+
+    if (character.relationship) {
+      character.appearanceLock = character.appearanceLock.replace(
+        /Relationship: (?:Not specified)?/,
+        "Relationship: " + character.relationship
+      );
+    }
   }
-  return [...new Set(terms)];
+
+  return characters;
+}
+
+function findMainStoryCharacter(fullStory, characters) {
+  const source = String(fullStory || "").toLocaleLowerCase();
+  return characters
+    .map(character => ({
+      character,
+      position: getCharacterTerms(character).reduce((best, term) => {
+        const index = source.indexOf(term.toLocaleLowerCase());
+        return index >= 0 && (best < 0 || index < best) ? index : best;
+      }, -1)
+    }))
+    .filter(item => item.position >= 0)
+    .sort((a, b) => a.position - b.position)[0]?.character || characters[0] || null;
 }
 
 function findCharactersInScene(sceneText, characters, mode, fullStory) {
@@ -379,23 +492,29 @@ function findCharactersInScene(sceneText, characters, mode, fullStory) {
   const direct = characters.filter(character =>
     getCharacterTerms(character).some(term => containsTerm(sceneText, term))
   );
-  if (direct.length) return direct;
-
   const relationMatches = characters.filter(character =>
     relationshipTerms(character).some(term => containsTerm(sceneText, term))
   );
-  if (relationMatches.length) return relationMatches;
+  const selected = new Map();
+  for (const character of [...direct, ...relationMatches]) selected.set(character.id, character);
 
+  // Resolve pronouns such as "उसके पिता", "उसे पता चला" and "उसे पढ़ाया"
+  // to the main registered story character, while retaining explicitly named relatives.
   const text = String(sceneText || "");
-  const context = String(fullStory || "");
-  const hasPronoun = /उसकी|उसका|उसके|अपनी|अपने|उसने|उसे|वह|वे|his|her|their|he|she|they/iu.test(text);
-  if (hasPronoun) {
-    const priorNamed = characters.filter(character =>
-      getCharacterTerms(character).some(term => containsTerm(context, term))
-    );
-    if (priorNamed.length === 1) return priorNamed;
+  const hasProtagonistReference = /उसकी|उसका|उसके|अपनी|अपने|उसने|उसे|वह|वे|his|her|their|he|she|they/iu.test(text);
+  if (hasProtagonistReference) {
+    const protagonist = findMainStoryCharacter(fullStory, characters);
+    if (protagonist) selected.set(protagonist.id, protagonist);
   }
-  return [];
+
+  // A discovery about a relative involves both the person receiving the news
+  // and the relative described by the story.
+  if (/पता चला|मालूम हुआ|खबर मिली|learned|found out|was told|discovered|फोन करना|कॉल करना|संपर्क करना|call(?:ed|ing)?|phone(?:d|ing)?/iu.test(text)) {
+    const protagonist = findMainStoryCharacter(fullStory, characters);
+    if (protagonist) selected.set(protagonist.id, protagonist);
+  }
+
+  return [...selected.values()];
 }
 
 // ============================================
@@ -792,7 +911,7 @@ function createVisualPrompt(data) {
     : "No registered character is explicitly identified in this scene. Do not introduce unnecessary new characters.";
 
   return [
-    "AJAY AI STUDIO CINEMA AI 5.6",
+    "AJAY AI STUDIO CINEMA AI 5.7",
     "SCENE NUMBER: " + data.sceneNumber,
     "MOVIE STYLE: " + data.style,
     "LANGUAGE: " + data.language,
@@ -831,8 +950,9 @@ function createVisualPrompt(data) {
 }
 
 // ============================================
-// MAIN CINEMA AI SCENE PLANNER 5.6
+// MAIN CINEMA AI SCENE PLANNER 5.7
 // ============================================
+
 function createScenePlan(
   story,
   durationMinutes = 1,
@@ -861,7 +981,10 @@ function createScenePlan(
   const language = getLanguageName(settings.language);
   const mode = getModeName(settings.mode || settings.cinemaMode);
 
-  const characterProfiles = normalizeCharacters(characters);
+  const characterProfiles = inferCharacterRelationships(
+    story.trim(),
+    normalizeCharacters(characters)
+  );
 
   const totalScenes = duration * 10;
   const totalDurationSeconds = duration * 60;
