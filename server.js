@@ -258,13 +258,14 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      const ratio = [
-        "9:16",
-        "16:9",
-        "1:1"
-      ].includes(data.ratio)
-        ? data.ratio
-        : "9:16";
+      const allowedRatios = ["9:16", "16:9", "1:1"];
+      const ratio = data.ratio || "9:16";
+
+      if (!allowedRatios.includes(ratio)) {
+        return sendJson(res, 400, {
+          error: "Aspect ratio must be 9:16, 16:9 or 1:1"
+        });
+      }
 
       let response;
 
@@ -418,6 +419,7 @@ const server = http.createServer(async (req, res) => {
               style: {
                 prompt: data.prompt.trim()
               },
+              aspect_ratio: ratio,
               audio: false,
               model: "ltx-2.5",
               name: "AJAY AI STUDIO Image Video",
