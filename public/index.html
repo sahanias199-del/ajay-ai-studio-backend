@@ -219,7 +219,7 @@ Recover Previous Video
 <h2>🎙️ AI Voice Generator</h2>
 
 <label>Write Your Script</label>
-<textarea id="voiceText" maxlength="1000"
+<textarea id="voiceText" maxlength="5000"
 placeholder="Write your Hindi, English or Bhojpuri script here..."></textarea>
 
 <label>Select AI Voice</label>
@@ -352,6 +352,9 @@ Create each character separately. Every character will have an individual appear
 </select>
 </div>
 </div>
+
+<label>Relationship in Story (optional)</label>
+<input id="charRelationship" placeholder="Example: Raju ki mother / राजू की माँ">
 
 <label>Face Description</label>
 <input id="charFace" placeholder="Example: Oval face, big eyes">
@@ -911,7 +914,6 @@ async function recoverVideo(){
 // ============================================
 
 const CINEMA_STORAGE_KEY = "ajayCinemaProject_v1";
-
 let cinemaMode = "story";
 let cinemaCharacters = [];
 let editingCharacterIndex = -1;
@@ -1003,6 +1005,7 @@ function loadCinemaProject(){
           name:String(character.name || "").trim(),
           age:String(character.age || ""),
           gender:String(character.gender || ""),
+          relationship:String(character.relationship || ""),
           face:String(character.face || ""),
           hair:String(character.hair || ""),
           clothes:String(character.clothes || ""),
@@ -1096,6 +1099,7 @@ function saveCharacter(){
     name:$("charName").value.trim(),
     age:$("charAge").value.trim(),
     gender:$("charGender").value,
+    relationship:$("charRelationship").value.trim(),
     face:$("charFace").value.trim(),
     hair:$("charHair").value.trim(),
     clothes:$("charClothes").value.trim(),
@@ -1161,6 +1165,7 @@ function cancelCharacterEdit(){
   $("charName").value = "";
   $("charAge").value = "";
   $("charGender").value = "";
+  $("charRelationship").value = "";
   $("charFace").value = "";
   $("charHair").value = "";
   $("charClothes").value = "";
@@ -1191,6 +1196,7 @@ function editCharacter(index){
   $("charName").value = c.name;
   $("charAge").value = c.age;
   $("charGender").value = c.gender;
+  $("charRelationship").value = c.relationship || "";
   $("charFace").value = c.face;
   $("charHair").value = c.hair;
   $("charClothes").value = c.clothes;
@@ -1278,6 +1284,7 @@ function renderCharacters(){
 
       "Age: " + (c.age || "Not specified"),
       "Gender: " + (c.gender || "Not specified"),
+      "Relationship: " + (c.relationship || "Not specified"),
       "Face: " + (c.face || "Not specified"),
       "Hair: " + (c.hair || "Not specified"),
       "Clothes: " + (c.clothes || "Not specified"),
@@ -1374,8 +1381,11 @@ const row = document.createElement("p");
       const speaker = document.createElement("strong");
       speaker.style.display = "inline";
       speaker.style.color = "#a99aff";
-      speaker.textContent =
-        (line && line.speaker ? line.speaker : "Unknown Speaker") + ": ";
+      const speakerName = line && line.speaker ? line.speaker : "Unknown Speaker";
+      const speakerId = line && (line.speakerId || line.characterId)
+        ? " [Character ID: " + (line.speakerId || line.characterId) + "]"
+        : "";
+      speaker.textContent = speakerName + speakerId + ": ";
 
       const words = document.createElement("span");
       words.textContent = line && line.text ? line.text : "";
@@ -1383,7 +1393,6 @@ const row = document.createElement("p");
       row.appendChild(speaker);
       row.appendChild(words);
       field.appendChild(row);
-
     });
 
   }
@@ -1419,6 +1428,7 @@ function addCharacterAppearance(card, scene){
       character.name || "Unnamed Character",
       "Age: " + (character.age || "Not specified"),
       "Gender: " + (character.gender || "Not specified"),
+      "Relationship: " + (character.relationship || "Not specified"),
       "Face: " + (character.face || "Not specified"),
       "Hair: " + (character.hair || "Not specified"),
       "Clothes: " + (character.clothes || "Not specified"),
