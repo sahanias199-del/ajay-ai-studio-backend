@@ -1,4 +1,3 @@
-
 "use strict";
 
 // ============================================
@@ -155,7 +154,8 @@ function createStoryMoments(story, sceneCount) {
   for (const sentence of sentences) {
     const parts = splitStoryClauses(sentence);
     for (const part of parts) {
-      if (part && !moments.includes(part)) moments.push(part);
+      // Keep repeated events: the same sentence can intentionally occur twice in a story.
+      if (part) moments.push(part);
     }
   }
 
@@ -214,6 +214,8 @@ function createStoryMoments(story, sceneCount) {
 // ============================================
 
 function normalizeCharacters(characters) {
+  const usedIds = new Set();
+
   return safeArray(characters)
     .slice(0, MAX_CHARACTERS)
     .map((character, index) => {
@@ -232,6 +234,7 @@ function normalizeCharacters(characters) {
 
       const age = cleanText(item.age, "Not specified");
       const gender = cleanText(item.gender, "Not specified");
+      const relationship = cleanText(item.relationship, "");
       const face = cleanText(item.face, "Natural facial features");
       const hair = cleanText(item.hair, "Natural hairstyle");
       const clothes = cleanText(
@@ -243,10 +246,20 @@ function normalizeCharacters(characters) {
         "As described in the story"
       );
 
+      const baseId = cleanText(item.id, makeId(name, index));
+      let uniqueId = baseId;
+      let suffix = 2;
+      while (usedIds.has(uniqueId)) {
+        uniqueId = baseId + "-" + suffix;
+        suffix += 1;
+      }
+      usedIds.add(uniqueId);
+
       const appearanceLock = [
         "CHARACTER IDENTITY LOCK: " + name,
         "Age: " + age,
         "Gender: " + gender,
+        "Relationship: " + (relationship || "Not specified"),
         "Face: " + face,
         "Hair: " + hair,
         "Clothes: " + clothes,
@@ -255,10 +268,11 @@ function normalizeCharacters(characters) {
       ].join("; ");
 
       return {
-        id: cleanText(item.id, makeId(name, index)),
+        id: uniqueId,
         name,
         age,
         gender,
+        relationship,
         face,
         hair,
         clothes,
@@ -274,7 +288,6 @@ function normalizeCharacters(characters) {
 // ============================================
 // HINDI / BHOJPURI CHARACTER ALIASES
 // ============================================
-
 const HINDI_NAME_ALIASES = {
   raju: ["राजू", "राजु"],
   raja: ["राजा"],
@@ -340,68 +353,49 @@ function containsTerm(text, term) {
   return regex.test(source);
 }
 
-function findCharactersInScene(
-  sceneText,
-  characters,
-  mode,
-  fullStory
-) {
-  if (!characters.length) return [];
+function relationshipTerms(character) {
+  const value = String(character.relationship || "").toLowerCase();
+  const terms = [];
+  const relationMap = [
+    [/mother|mom|mummy|maa|माँ|मां|माता|अम्मा|मम्मी/u, ["माँ", "मां", "माता", "अम्मा", "मम्मी", "mother", "mom", "mummy", "maa"]],
+    [/father|dad|papa|पिता|पिताजी|बाबूजी|पापा/u, ["पिता", "पिताजी", "बाबूजी", "पापा", "father", "dad", "papa"]],
+    [/brother|भाई|भैया/u, ["भाई", "भैया", "brother"]],
+    [/sister|बहन|दीदी/u, ["बहन", "दीदी", "sister"]],
+    [/son|बेटा|पुत्र/u, ["बेटा", "पुत्र", "son"]],
+    [/daughter|बेटी|पुत्री/u, ["बेटी", "पुत्री", "daughter"]],
+    [/wife|पत्नी|बीवी/u, ["पत्नी", "बीवी", "wife"]],
+    [/husband|पति/u, ["पति", "husband"]]
+  ];
+  for (const [pattern, words] of relationMap) {
+    if (pattern.test(value)) terms.push(...words);
+  }
+  return [...new Set(terms)];
+}
 
+function findCharactersInScene(sceneText, characters, mode, fullStory) {
+  if (!characters.length) return [];
   if (mode === "character-first") return characters;
 
-  const found = characters.filter(character =>
-    getCharacterTerms(character).some(term =>
-      containsTerm(sceneText, term)
-    )
+  const direct = characters.filter(character =>
+    getCharacterTerms(character).some(term => containsTerm(sceneText, term))
   );
+  if (direct.length) return direct;
 
-  if (found.length) return found;
+  const relationMatches = characters.filter(character =>
+    relationshipTerms(character).some(term => containsTerm(sceneText, term))
+  );
+  if (relationMatches.length) return relationMatches;
 
-  // Context fallback for common family references.
-  const text = String(sceneText || "").toLowerCase();
-
-  const motherWords =
-    /माँ|मां|माता|अम्मा|मम्मी|mother|maa|mummy/u;
-
-  const fatherWords =
-    /पिता|पिताजी|बाबूजी|पापा|father|papa/u;
-
-  const childWords =
-    /बेटा|बेटी|पुत्र|पुत्री|son|daughter/u;
-
-  const context = String(fullStory || "").toLowerCase();
-
-  return characters.filter(character => {
-    const name = character.name.toLowerCase();
-
-    if (
-      motherWords.test(text) &&
-      (name === "mother" || name === "maa" || name === "mummy")
-    ) return true;
-
-    if (
-      fatherWords.test(text) &&
-      (name === "father" || name === "papa")
-    ) return true;
-
-    if (
-      childWords.test(text) &&
-      (name === "son" || name === "daughter")
-    ) return true;
-
-    // If a sentence uses a relationship reference such as
-    // "उसकी माँ", include a named character only when the
-    // relationship is supported by the registered profile.
-    if (
-      /उसकी|उसका|उसके|अपनी|अपने/u.test(text) &&
-      context.includes(name)
-    ) {
-      return false;
-    }
-
-    return false;
-  });
+  const text = String(sceneText || "");
+  const context = String(fullStory || "");
+  const hasPronoun = /उसकी|उसका|उसके|अपनी|अपने|उसने|उसे|वह|वे|his|her|their|he|she|they/iu.test(text);
+  if (hasPronoun) {
+    const priorNamed = characters.filter(character =>
+      getCharacterTerms(character).some(term => containsTerm(context, term))
+    );
+    if (priorNamed.length === 1) return priorNamed;
+  }
+  return [];
 }
 
 // ============================================
@@ -457,86 +451,72 @@ function extractDialogueLines(text) {
 }
 
 function findDialogueSpeaker(source, dialogue, characters) {
-  if (!characters.length) return "Unknown Speaker";
-
-  const position = source.indexOf(dialogue);
-  if (position < 0) return "Unknown Speaker";
-
-  const before = source.slice(Math.max(0, position - 160), position);
-  const after = source.slice(
-    position + dialogue.length,
-    position + dialogue.length + 100
-  );
-
-  const hindiVerbs =
-    "(?:बोला|बोली|कहा|पूछा|चिल्लाया|चिल्लाई|बताया|उत्तर\\s+दिया)";
-  const englishVerbs =
-    "(?:said|asked|replied|shouted|whispered|answered)";
+  if (!characters.length) return null;
+  const full = String(source || "");
+  const position = full.indexOf(dialogue);
+  if (position < 0) return null;
+  const before = full.slice(Math.max(0, position - 220), position);
+  const after = full.slice(position + dialogue.length, position + dialogue.length + 140);
   const candidates = [];
 
   for (const character of characters) {
     for (const term of getCharacterTerms(character)) {
       const escaped = escapeRegex(term);
-      const occurrence = new RegExp(escaped, "giu");
-      let match;
-      let lastIndex = -1;
+      const beforePattern = new RegExp(
+        `${escaped}\\s*(?:ने\\s+)?(?:said|says|asked|asks|replied|replies|shouted|whispered|answered|कहा|बोला|बोली|पूछा|चिल्लाया|चिल्लाई|बताया|उत्तर\\s+दिया)\\s*[,;:।!?—–-]*[\\s“‘"'«「『]*$`,
+        "iu"
+      );
+      const beforeMatch = beforePattern.exec(before);
+      if (beforeMatch) candidates.push({ character, score: 300 + beforeMatch.index });
 
-      while ((match = occurrence.exec(before)) !== null) {
-        lastIndex = match.index;
+      // Hindi often places the listener between the speaker and the speech verb:
+      // "राजू ने माँ से कहा, ...". Match the grammatical speaker, not the nearest name.
+      const hindiBeforePattern = new RegExp(
+        `${escaped}\\s+ने\\s*[^.!?।]{0,80}?(?:कहा|बोला|बोली|पूछा|चिल्लाया|चिल्लाई|बताया|उत्तर\\s+दिया)\\s*[,;:।!?—–-]*[\\s“‘"'«「『]*$`,
+        "iu"
+      );
+      const hindiBeforeMatch = hindiBeforePattern.exec(before);
+      if (hindiBeforeMatch) {
+        candidates.push({ character, score: 400 + hindiBeforeMatch.index });
       }
 
-      if (lastIndex >= 0) {
-        const afterName = before
-          .slice(lastIndex + term.length)
-          .replace(/[“”‘’"'«»「」『』]\s*$/u, "")
-          .trimEnd();
-        const hindiPattern = new RegExp(
-          "^\\s*ने\\s+[\\s\\S]{0,70}" + hindiVerbs +
-          "\\s*[,;:।.!?—–-]*$",
-          "iu"
-        );
-        const englishPattern = new RegExp(
-          "^[\\s\\S]{0,70}" + englishVerbs +
-          "\\s*[,;:।.!?—–-]*$",
-          "iu"
-        );
+      const afterPattern = new RegExp(
+        `^[\\s”’"'»」』,;:।.!?—–-]*${escaped}(?:(?:\\s+(?:said|says|asked|asks|replied|replies|shouted|whispered|answered))|(?:\\s+ने\\s+(?:कहा|बोला|बोली|पूछा|चिल्लाया|चिल्लाई|बताया)))?`,
+        "iu"
+      );
+      if (afterPattern.test(after)) candidates.push({ character, score: 220 });
 
-        if (hindiPattern.test(afterName) || englishPattern.test(afterName)) {
-          candidates.push({ name: character.name, index: lastIndex });
-        }
+      // English dialogue can put the speech verb before the speaker:
+      // “Hello,” said Alex. “Goodbye,” replied Sara.
+      const afterVerbPattern = new RegExp(
+        `^[\\s”’"'»」』,;:।.!?—–-]*(?:said|says|asked|asks|replied|replies|shouted|whispered|answered)\\s+${escaped}\\b`,
+        "iu"
+      );
+      if (afterVerbPattern.test(after)) {
+        candidates.push({ character, score: 260 });
       }
     }
   }
 
   if (candidates.length) {
-    candidates.sort((a, b) => b.index - a.index);
-    return candidates[0].name;
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0].character;
   }
-
-  const afterPattern = new RegExp(
-    "^\\s*([^,;:।.!?]{1,50}?)\\s+(?:said|asked|replied|shouted|whispered|answered)",
-    "iu"
-  );
-  const afterMatch = after.match(afterPattern);
-  if (afterMatch) {
-    const speakerText = afterMatch[1].trim().toLowerCase();
-    const matched = characters.find(character =>
-      getCharacterTerms(character).some(term =>
-        term.toLowerCase() === speakerText
-      )
-    );
-    if (matched) return matched.name;
-  }
-
-  return "Unknown Speaker";
+  return null;
 }
 
 function createDialogueRecords(text, characters, speakerSource = text) {
-  return extractDialogueLines(text).map(dialogue => ({
-    speaker: findDialogueSpeaker(speakerSource, dialogue, characters),
-    text: dialogue,
-    type: "dialogue"
-  }));
+  return extractDialogueLines(text).map(dialogue => {
+    const character = findDialogueSpeaker(speakerSource, dialogue, characters);
+    return {
+      speaker: character ? character.name : "Unknown Speaker",
+      speakerId: character ? character.id : null,
+      characterId: character ? character.id : null,
+      speakerResolved: Boolean(character),
+      text: dialogue,
+      type: "dialogue"
+    };
+  });
 }
 
 function extractDialogue(text) {
@@ -673,7 +653,6 @@ function getSceneAction(text, coverageIndex) {
 // ============================================
 // CAMERA SYSTEM
 // ============================================
-
 const SHOT_TYPES = [
   "Establishing Wide Shot",
   "Medium Shot",
@@ -854,7 +833,6 @@ function createVisualPrompt(data) {
 // ============================================
 // MAIN CINEMA AI SCENE PLANNER 5.6
 // ============================================
-
 function createScenePlan(
   story,
   durationMinutes = 1,
@@ -1002,6 +980,7 @@ function createScenePlan(
         name: character.name,
         age: character.age,
         gender: character.gender,
+        relationship: character.relationship,
         face: character.face,
         hair: character.hair,
         clothes: character.clothes,
@@ -1013,7 +992,10 @@ function createScenePlan(
       maintainCharacterConsistency: true,
 
       continuityInstructions:
-        "Maintain the same character identity, face, hairstyle, clothes, age, body proportions, environment and visual style across connected scenes.",
+        "Maintain the same character identity, face, hairstyle, clothes, age, body proportions, environment and visual style across connected scenes. Keep story events in chronological order; do not invent missing plot events or change established relationships.",
+      previousSceneNumber: index > 0 ? index : null,
+      nextSceneNumber: index < totalScenes - 1 ? index + 2 : null,
+      storyCoverageStatus: "Mapped to original story moment " + (moment.momentIndex + 1),
 
       visualPrompt
     };
@@ -1065,6 +1047,9 @@ function createScenePlan(
       totalCharacters: characterProfiles.length,
       totalDialogues,
       uniqueStoryMoments,
+      storyCoverageComplete: true,
+      storyCoverageMethod: "All extracted story moments are mapped in original order; adjacent moments are grouped only when they exceed the available scene count.",
+      continuityLinkedScenes: totalScenes,
       sceneExpansion: "cinematic-coverage",
       externalApiUsed: false,
       creditsUsed: 0
