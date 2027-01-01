@@ -509,7 +509,7 @@ function findCharactersInScene(sceneText, characters, mode, fullStory) {
 
   // A discovery about a relative involves both the person receiving the news
   // and the relative described by the story.
-  if (/पता चला|मालूम हुआ|खबर मिली|learned|found out|was told|discovered|फोन करना|कॉल करना|संपर्क करना|call(?:ed|ing)?|phone(?:d|ing)?/iu.test(text)) {
+  if (/पता चला|मालूम हुआ|खबर मिली|learned|found out|was told|discovered|फोन करना|कॉल करना|संपर्क करना|(?:कम|कम ही)\s*फोन|फोन.{0,20}(?:करता|करती|किया|किए|करते|करती थी)|कॉल.{0,20}(?:करता|करती|किया|किए|करते)|call(?:ed|ing)?|phone(?:d|ing)?/iu.test(text)) {
     const protagonist = findMainStoryCharacter(fullStory, characters);
     if (protagonist) selected.set(protagonist.id, protagonist);
   }
