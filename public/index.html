@@ -256,7 +256,7 @@ Download Audio
 
 <div class="panel">
 
-<h2>🎬 AJAY AI STUDIO - CINEMA AI 5.6</h2>
+<h2>🎬 AJAY AI STUDIO - CINEMA AI 5.7</h2>
 
 <p class="note">
 Create your movie story, manage multiple characters and prepare cinematic scene plans.
@@ -509,7 +509,7 @@ $("voiceSelect").addEventListener("change",()=>{
 
   if(url){
 
-    const audio = document.createElement("audio");
+const audio = document.createElement("audio");
     audio.controls = true;
     audio.src = url;
     audio.style.width = "100%";
@@ -910,7 +910,7 @@ async function recoverVideo(){
 }
 
 // ============================================
-// CINEMA AI 5.6 - CHARACTER & PROJECT STORAGE
+// CINEMA AI 5.7 - CHARACTER & PROJECT STORAGE
 // ============================================
 
 const CINEMA_STORAGE_KEY = "ajayCinemaProject_v1";
@@ -1474,7 +1474,7 @@ function renderCinemaPlan(plan){
   const heading = document.createElement("h3");
   heading.textContent =
     "🎬 AJAY AI STUDIO - Cinema AI " +
-    (plan.version || "5.6") + " Results";
+    (plan.version || "5.7") + " Results";
 
   result.appendChild(heading);
 
@@ -1516,8 +1516,7 @@ function renderCinemaPlan(plan){
     return;
 
   }
-
-  plan.scenes.forEach(scene=>{
+plan.scenes.forEach(scene=>{
 
     const card = document.createElement("div");
     card.className = "scene-card";
@@ -1703,6 +1702,24 @@ async function generateCinemaPlan(){
 
   }
 
+  if(![1,2,5].includes(duration)){
+
+    status.textContent =
+      "Movie duration must be 1, 2 or 5 minutes.";
+
+    return;
+
+  }
+
+  if(cinemaCharacters.length > 30){
+
+    status.textContent =
+      "Maximum 30 characters are allowed.";
+
+    return;
+
+  }
+
   saveCinemaProject();
 
   button.disabled = true;
@@ -1760,7 +1777,7 @@ async function generateCinemaPlan(){
     }
 
     status.textContent =
-      "Cinema AI 5.6 Scene Plan Created Successfully!";
+      "Cinema AI 5.7 Scene Plan Created Successfully!";
 
     renderCinemaPlan(data.plan);
 
