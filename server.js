@@ -1,4 +1,3 @@
-
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -6,6 +5,8 @@ const { createScenePlan } = require("./cinema");
 
 const MAX_BODY_SIZE = 20 * 1024 * 1024;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const MAX_STORY_LENGTH = 20000;
+const MAX_CHARACTERS = 30;
 
 // SEND JSON RESPONSE
 function sendJson(res, status, data) {
@@ -135,7 +136,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // ==========================================
-  // CINEMA AI - STORY SCENE PLANNER
+  // CINEMA AI - STORY SCENE PLANNER 5.7
   // No external AI API call or Magic Hour credits
   // ==========================================
 
@@ -158,14 +159,113 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      if (
+        typeof data.story !== "string" ||
+        !data.story.trim()
+      ) {
+        return sendJson(res, 400, {
+          error: "Please provide a movie story."
+        });
+      }
+
+      if (data.story.length > MAX_STORY_LENGTH) {
+        return sendJson(res, 400, {
+          error: "Story is too long. Maximum 20000 characters."
+        });
+      }
+
+      const duration = Number(data.durationMinutes);
+
+      if (![1, 2, 5].includes(duration)) {
+        return sendJson(res, 400, {
+          error: "Movie duration must be 1, 2 or 5 minutes."
+        });
+      }
+
+      if (
+        data.characters !== undefined &&
+        !Array.isArray(data.characters)
+      ) {
+        return sendJson(res, 400, {
+          error: "Characters must be provided as a list."
+        });
+      }
+
+      const characters = data.characters || [];
+
+      if (characters.length > MAX_CHARACTERS) {
+        return sendJson(res, 400, {
+          error: "Maximum 30 characters are allowed."
+        });
+      }
+
+      if (
+        characters.some(character =>
+          !character ||
+          typeof character !== "object" ||
+          Array.isArray(character)
+        )
+      ) {
+        return sendJson(res, 400, {
+          error: "Each character profile must be a valid object."
+        });
+      }
+
+      const allowedStyles = [
+        "3d",
+        "3d cartoon",
+        "3d cartoon animation",
+        "realistic",
+        "realistic cinematic"
+      ];
+
+      const style = String(data.style || "realistic").trim().toLowerCase();
+
+      if (!allowedStyles.includes(style)) {
+        return sendJson(res, 400, {
+          error: "Please select a supported movie style."
+        });
+      }
+
+      const allowedLanguages = [
+        "hindi",
+        "english",
+        "bhojpuri"
+      ];
+
+      const language = String(data.language || "hindi").trim().toLowerCase();
+
+      if (!allowedLanguages.includes(language)) {
+        return sendJson(res, 400, {
+          error: "Please select Hindi, English or Bhojpuri."
+        });
+      }
+
+      const allowedModes = [
+        "story",
+        "story-first",
+        "character",
+        "character-first"
+      ];
+
+      const cinemaMode = String(
+        data.cinemaMode || data.mode || "story-first"
+      ).trim().toLowerCase();
+
+      if (!allowedModes.includes(cinemaMode)) {
+        return sendJson(res, 400, {
+          error: "Please select Story First or Character First mode."
+        });
+      }
+
       const plan = createScenePlan(
         data.story,
-        Number(data.durationMinutes) || 1,
-        data.characters || [],
+        duration,
+        characters,
         {
-          style: data.style,
-          language: data.language,
-          mode: data.cinemaMode
+          style,
+          language,
+          mode: cinemaMode
         }
       );
 
@@ -678,4 +778,3 @@ server.listen(PORT, () => {
     `AJAY AI STUDIO running on port ${PORT}`
   );
 });
-
